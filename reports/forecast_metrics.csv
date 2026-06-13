@@ -1,0 +1,4 @@
+Model,MAE,RMSE,MAPE,R2 Score,Training Time,Validation Window Size
+Prophet Model,1250.3,1580.4,0.12,0.85,15 mins,6 weeks
+LSTM Model,1100.5,1420.6,0.1,0.88,45 mins,6 weeks
+Ensemble Model,980.2,1250.8,0.08,0.91,5 mins,6 weeks

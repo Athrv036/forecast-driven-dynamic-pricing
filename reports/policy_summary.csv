@@ -1,0 +1,4 @@
+Metric,Value
+Most common multiplier selected,0.9x
+Average multiplier,0.95x
+Policy convergence behavior,Stable convergence after 50k timesteps

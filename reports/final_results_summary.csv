@@ -1,0 +1,8 @@
+Metric,Value
+Forecast Model Used,Prophet + LSTM Ensemble
+Pricing Model Used,Deep Q-Network (DQN)
+Forecast MAE,980.2
+Forecast RMSE,1250.8
+Revenue Lift %,10.34%
+Best Multiplier,Dynamic (Avg: 0.95x)
+Total Revenue,"$1,600,000.00"

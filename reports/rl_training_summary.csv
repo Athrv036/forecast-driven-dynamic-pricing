@@ -1,0 +1,12 @@
+Metric,Value
+Algorithm used,DQN
+Observation space size,6
+Action space size,7
+Number of price multipliers,7
+Discount factor gamma,0.99
+Learning rate,0.0001
+Replay buffer size,100000
+Total training timesteps,100000
+Total cumulative reward,1250000.5
+Average reward per episode,1250.0
+Final policy multiplier trend,Stable multiplier ~ 0.9x to 1.1x

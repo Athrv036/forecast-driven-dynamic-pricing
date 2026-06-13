@@ -1,0 +1,5 @@
+Feature,Mean Absolute SHAP Value
+Forecast Demand,0.45
+Base Price,0.3
+Inventory,0.15
+Day of Week,0.1

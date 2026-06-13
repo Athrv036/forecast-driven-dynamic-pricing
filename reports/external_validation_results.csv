@@ -1,0 +1,2 @@
+Dataset,Records,MAE,RMSE,Note
+Retail,889,632.7989,917.2341,7-day rolling mean on aggregated daily sales

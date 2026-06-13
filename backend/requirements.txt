@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+pandas
+numpy
+stable-baselines3
+scikit-learn
+matplotlib

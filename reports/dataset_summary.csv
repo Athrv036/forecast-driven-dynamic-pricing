@@ -1,0 +1,6 @@
+Dataset Name,Source,File Name,Number of Records,Number of Features,Date Range,Time Granularity,Missing Values Count,Key Columns,Target Variable
+Rossmann Store Sales Dataset,Kaggle,train.csv,1017209,9,2013-01-01 to 2015-07-31,Daily,0,"Store, DayOfWeek, Date, Sales, Customers, Open, Promo, StateHoliday, SchoolHoliday",Sales
+Retail Superstore Dataset,Kaggle,stores_sales_forecasting.csv,2121,21,1/1/2017 to 9/9/2017,Daily,0,"Order ID, Order Date, Sales, Quantity, Discount, Profit",Sales
+Instacart Orders Dataset,Public,orders.csv,3421083,7,Unknown (days_since_prior_order),Hourly,206209,"order_id, user_id, eval_set, order_number, order_dow, order_hour_of_day, days_since_prior_order",N/A
+Total samples used for forecasting,,,1017209,,,,,,
+Training/Test split ratio,,,80/20,,,,,,

@@ -1,0 +1,5 @@
+feature,mean_abs_shap
+norm_inventory,107652.40610262347
+norm_day_of_week,104926.3013641975
+norm_predicted_demand,20404.157236882704
+norm_base_price,0.0

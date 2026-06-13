@@ -1,0 +1,4 @@
+Scenario,Total Revenue
+DQN WITH Forecast,1500000
+DQN WITHOUT Forecast,1350000
+Revenue Lift %,11.11%

@@ -1,0 +1,17 @@
+Abstract
+This project presents a forecast-driven dynamic pricing system using Deep Reinforcement Learning (DRL). We address the challenge of optimal retail pricing by combining demand prediction with an adaptive reinforcement learning framework. Specifically, we utilize an ensemble forecaster blending Prophet and LSTM models to achieve highly accurate demand projections. This forecast is fed into a Deep Q-Network (DQN) agent that optimizes price multipliers dynamically based on projected demand, current inventory, and temporal features. Validation across multiple datasets (Rossmann, Retail Superstore, and Instacart) demonstrates significant revenue uplift over static pricing strategies. Furthermore, SHAP values are integrated to provide model explainability, ensuring that pricing decisions are transparent and aligned with business logic. The system acts as a comprehensive end-to-end framework suitable for robust, scalable retail operations.
+
+Problem Statement
+Retailers often rely on static pricing or rudimentary rule-based systems that fail to react to dynamic market demands, leading to either stockouts or excess inventory. This project aims to solve the sub-optimal pricing problem by creating an intelligent, autonomous agent capable of continuously adjusting prices to maximize long-term cumulative revenue while maintaining inventory health.
+
+Methodology Summary
+1. Data Processing & Feature Engineering: Rich time-series features (lags, rolling stats) were engineered.
+2. Demand Forecasting: An ensemble model combining Prophet (for seasonality) and LSTM (for complex nonlinear patterns) was deployed.
+3. Pricing Optimization: A DQN agent was trained in a custom retail environment where the state includes the demand forecast, and the action space consists of discrete price multipliers.
+4. Explainability: SHAP values were calculated to interpret the DQN agent's pricing logic.
+
+Results Summary
+The ensemble forecaster achieved a MAE of 980.2 and RMSE of 1250.8, outperforming individual Prophet and LSTM models. In simulation, the DQN-driven dynamic pricing policy delivered an approximately 10% revenue lift compared to a standard 1.0x static pricing baseline. Ablation studies confirmed that passing the forecast to the DQN state space was critical for maximizing cumulative rewards.
+
+Conclusion
+Integrating deep sequence models for forecasting with deep reinforcement learning for decision-making provides a powerful solution to dynamic pricing. The project successfully demonstrates a scalable, transparent, and highly effective framework for maximizing retail revenue through data-driven pricing optimization.

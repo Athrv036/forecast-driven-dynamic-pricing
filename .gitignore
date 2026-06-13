@@ -1,0 +1,35 @@
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+python/
+
+# Python Bytecode and Cache
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Large Datasets (Exceeds GitHub's 100MB file size limit)
+data/processed/features.csv
+data/external/orders.csv
+
+# Keep directories but ignore raw files if they are large or user-specific
+# (we explicitly keep store.csv and small test results)
+data/raw/*
+!data/raw/store.csv
+
+# Jupyter Notebook temporary checkpoints
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
+
+# Local Tensorboard / training logs
+logs/
+
+# IDE / System files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

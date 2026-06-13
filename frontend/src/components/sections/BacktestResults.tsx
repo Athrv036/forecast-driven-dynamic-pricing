@@ -1,0 +1,58 @@
+import { useEffect, useState } from 'react';
+import type { ProjectMetrics } from '../../types';
+import { getProjectMetrics } from '../../services/api';
+import { Trophy, TrendingUp } from 'lucide-react';
+
+
+export const BacktestResults = () => {
+  const [metrics, setMetrics] = useState<ProjectMetrics | null>(null);
+
+  useEffect(() => {
+    getProjectMetrics().then(setMetrics).catch(console.error);
+  }, []);
+
+  if (!metrics) return null;
+
+  return (
+    <div className="glass-card p-6 relative overflow-hidden">
+      <div className="absolute top-0 right-0 p-12 bg-accent/10 rounded-full blur-3xl -mr-10 -mt-10" />
+      
+      <div className="flex items-center gap-2 mb-6">
+        <Trophy className="text-accent" size={24} />
+        <h3 className="text-xl font-bold">Backtest Performance</h3>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10">
+        <div className="p-5 rounded-xl bg-background/50 border border-card-border">
+          <p className="text-sm text-foreground/60 mb-2">Total Generated Revenue</p>
+          <p className="text-3xl font-mono font-bold text-white mb-1">
+            ${(metrics.total_revenue / 1000000).toFixed(1)}M
+          </p>
+          <div className="flex items-center gap-1 text-xs text-success bg-success/10 w-fit px-2 py-1 rounded">
+            <TrendingUp size={12} />
+            <span>Optimal RL Policy</span>
+          </div>
+        </div>
+
+        <div className="p-5 rounded-xl bg-background/50 border border-card-border relative overflow-hidden">
+          <div className="absolute -right-4 -bottom-4 opacity-10">
+            <TrendingUp size={100} />
+          </div>
+          <p className="text-sm text-foreground/60 mb-2">Revenue Lift vs Static</p>
+          <p className="text-3xl font-mono font-bold text-success mb-1">
+            +{metrics.revenue_lift}%
+          </p>
+          <p className="text-xs text-foreground/50">Compared to best static price</p>
+        </div>
+
+        <div className="p-5 rounded-xl bg-background/50 border border-card-border">
+          <p className="text-sm text-foreground/60 mb-2">Forecast Accuracy (RMSE)</p>
+          <p className="text-3xl font-mono font-bold text-white mb-1">
+            {metrics.forecast_rmse.toFixed(1)}
+          </p>
+          <p className="text-xs text-foreground/50">MAE: {metrics.forecast_mae.toFixed(1)}</p>
+        </div>
+      </div>
+    </div>
+  );
+};
