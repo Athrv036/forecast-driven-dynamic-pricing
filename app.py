@@ -20,6 +20,8 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+st.info("Research simulation · Revenue depends on assumed demand and inventory. Historical policies ran for different numbers of days.")
+
 # ── Constants ──────────────────────────────────────────────────────
 ACTION_MULTIPLIERS = np.array([0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6])
 MAX_INVENTORY      = 100_000

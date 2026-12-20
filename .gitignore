@@ -16,9 +16,9 @@ data/processed/features.csv
 data/external/orders.csv
 
 # Keep directories but ignore raw files if they are large or user-specific
-# (we explicitly keep store.csv and small test results)
+
 data/raw/*
-!data/raw/store.csv
+data/external/*.csv
 
 # Jupyter Notebook temporary checkpoints
 .ipynb_checkpoints/
@@ -33,3 +33,6 @@ logs/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+.env
+.env.*

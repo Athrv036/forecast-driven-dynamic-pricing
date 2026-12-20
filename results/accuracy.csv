@@ -1,0 +1,4 @@
+forecast,MAE,RMSE
+previous,509.06,665.54
+same_weekday,1211.52,1421.26
+ridge,437.57,553.43

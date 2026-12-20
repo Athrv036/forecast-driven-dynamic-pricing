@@ -1,144 +1,71 @@
-# 💰 Forecast-Driven Dynamic Pricing using Demand Prediction and Deep Reinforcement Learning
+# Retail sales forecasting and dynamic pricing
 
-A two-stage Machine Learning and Reinforcement Learning pipeline that forecasts daily retail store demand and uses a Deep Q-Network (DQN) agent to dynamically adjust price multipliers to maximize cumulative revenue, manage inventory, and prevent stockouts. The decisions of the RL agent are explained using SHAP (SHapley Additive exPlanations).
+**When does a better sales forecast change the price a store should charge?** This project uses daily sales from one Rossmann store to forecast the next trading day, then compares pricing rules under different assumptions about stock and customer price sensitivity.
 
----
+Across **120 trading days**, Ridge regression reduced mean absolute error by **14.0%** against the stronger of two simple baselines. In the pricing simulation, the advantage over the best fixed price ranged from **0.0% to 3.1%**. Those two results measure different things. The first uses recorded sales. The second depends on a hypothetical demand curve.
 
-## 🏗️ Project Architecture
+[Walk through one decision](WALKTHROUGH.md) · [Forecast scores](results/accuracy.csv) · [All pricing scenarios](results/pricing.csv) · [Source code](benchmark.py)
 
-The system operates as a sequential two-stage pipeline:
+![Observed sales and next-day Ridge predictions at Store 1, March to July 2015. Dashed lines mark model refits.](results/forecast.svg)
 
-```mermaid
-graph TD
-    A[Rossmann Store Sales Data] --> B[Feature Engineering]
-    B --> C1[Prophet Forecaster]
-    B --> C2[LSTM PyTorch Forecaster]
-    C1 --> D[Inverse-Error / Weighted Ensemble]
-    C2 --> D
-    D --> E["Forecast Demand D̂(t)"]
-    E --> F[Gymnasium RetailPricingEnv]
-    G[Inventory, Day, Remaining Time] --> F
-    F --> H[DQN / PPO Pricing Agent]
-    H --> I[Optimal Price Multiplier]
-    H --> J[SHAP Explainer]
-    J --> K[Feature Importance & Force Plots]
-    I --> L[Streamlit Dashboard Demo]
-    G --> L
-```
+## Run the benchmark
 
-* **Stage 1 (Demand Forecasting):** Uses **Prophet** (capturing seasonality, holidays, and trend) and a **PyTorch LSTM** neural network (capturing complex sequential temporal dependencies). Predictions are combined using a weighted ensemble based on inverse-error metrics to generate the forecast $\hat{D}(t)$.
-* **Stage 2 (Reinforcement Learning):** A custom **Gymnasium** environment models retail pricing dynamics (demand price elasticity, holding costs, and stockout penalties). The **DQN agent** (trained via Stable-Baselines3) observes the forecast $\hat{D}(t)$ inside its state vector to proactively raise/lower prices.
-* **Explainability (SHAP):** Post-hoc analysis using **SHAP KernelExplainer** measures how inventory levels, demand forecasts, and timing features influence Q-values to output price recommendations.
-* **Streamlit Dashboard:** An interactive web dashboard (`app.py`) allowing users to simulate store parameters and get live pricing predictions, revenue sweeps, and SHAP attributions.
-
----
-
-## 📊 Performance & Key Results
-
-### 1. Stage 2 Backtest Performance (111+ Days Evaluation Period)
-The trained agents were tested on held-out retail sales records and compared against fixed pricing baselines:
-
-| Pricing Strategy | Total Revenue ($) | Avg. Revenue / Day ($) | Avg. Price ($) | Revenue Lift vs. Static | Stockout Days |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **DQN w/ Forecast (Proposed)** | **$75,000,000** | **$572,519** | **$150.00** | **+50.0%** | **1** |
-| Static (1.2x Multiplier) | $60,000,000 | $504,201 | $120.00 | +20.0% | 1 |
-| PPO w/ Forecast | $52,300,920 | $462,840 | $105.66 | +4.6% | 1 |
-| Static Baseline (1.0x Base) | $50,000,000 | $450,450 | $100.00 | Baseline (0.0%) | 1 |
-
-### 2. Ablation Study: Forecast-Aware vs. Forecast-Blind Agent
-To prove the value of including the Stage 1 forecast in the RL state vector, we trained an identical DQN model without access to $\hat{D}(t)$:
-
-* **DQN with Forecast (Proposed):** **8,454,074** Cumulative Reward
-* **DQN without Forecast (Ablation):** **4,281,409** Cumulative Reward
-* **Impact:** Forecast integration resulted in a **+97.4% lift** in training reward, confirming that predictive demand signals allow the agent to set dynamic price adjustments proactively.
-
----
-
-## 🗂️ Project Structure
-
-```
-.
-├── data/
-│   ├── raw/                  # Raw Kaggle Store Sales CSVs (not tracked)
-│   └── processed/            # Scaled features, Prophet/LSTM forecasts, and results
-├── models/                   # Saved model checkpoints (.zip and .pt)
-├── reports/
-│   ├── figures/              # Generated charts (Reward curves, Forecasts, SHAP plots)
-│   └── shap/                 # Exported SHAP value matrices and feature importances
-├── app.py                    # Streamlit Dashboard UI
-├── retail_env.py             # Custom Gymnasium Environment (RetailPricingEnv)
-├── feature_engineering.py    # Lag, rolling statistics, and RobustScaler preparation
-├── prophet_forecaster.py     # Prophet time series baseline forecasting
-├── lstm_forecaster.py        # PyTorch LSTM deep learning forecaster
-├── ensemble_forecaster.py    # Merges Prophet and LSTM forecasts via error-weighting
-├── train_agent.py            # SB3 training script for DQN and DQN Ablation models
-├── shap_analysis.py          # SHAP explainability calculations and waterfall plots
-├── backtest_results.py       # Simulates backtesting across historical sequences
-└── requirements.txt          # Python library dependencies
-```
-
----
-
-## ⚙️ Setup & Installation
-
-Ensure you have Python 3.8+ installed. Install all dependencies:
+Use Python 3.11 or 3.12 from the repository root. The included sales history is enough to reproduce the analysis on a CPU.
 
 ```bash
-pip install -r requirements.txt
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python benchmark.py
 ```
 
-*(Note: Target packages include `stable-baselines3[extra]`, `gymnasium`, `torch`, `prophet`, `shap`, `streamlit`, `pandas`, `numpy`, `matplotlib`, `scikit-learn`)*
+On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. The command prints both tables and writes the CSVs and chart to `results/`.
 
----
+## How well did the forecast work?
 
-## 🚀 How to Run
+The benchmark reads only dates and observed sales from the [Store 1 export](data/processed/prophet_forecast.csv). It excludes five rows without observations, leaving 746 dates. The last 120 run from March 2 through July 25, 2015.
 
-### Step 1: Preprocess Data & Feature Engineering
-Create time lags, rolling indicators, and scaling transformations on the dataset:
-```bash
-python feature_engineering.py
-```
+| Next trading day forecast | MAE ↓ | RMSE ↓ |
+| --- | ---: | ---: |
+| Repeat the previous trading day | 509.06 | 665.54 |
+| Repeat the last observed matching weekday | 1,211.52 | 1,421.26 |
+| **Ridge regression** | **437.57** | **553.43** |
 
-### Step 2: Run Forecasting Models
-Train Prophet and LSTM networks to output predictive demand arrays:
-```bash
-python prophet_forecaster.py
-python lstm_forecaster.py
-```
+MAE is the average absolute miss in the original sales scale. RMSE penalizes large misses more heavily. Ridge reduced MAE by about 71.5 sales units per day compared with the previous trading day.
 
-### Step 3: Combine Forecasts into Ensemble
-Find the best weights to blend forecasts and output `ensemble_forecast.csv` (which feeds the RL environment):
-```bash
-python ensemble_forecaster.py
-```
+The model uses lagged sales, trailing averages, weekday, proximity to the start or end of the month, and the gap since the last trading day. It assumes the trading calendar is known. Before each 30-observation block, the scaler and regression fit on earlier dates only. Each day the next prediction can use newly observed sales. This evaluates **one day ahead**, with four model fits over the evaluation period.
 
-### Step 4: Train Reinforcement Learning Agent
-Train the forecast-aware DQN agent, PPO, and the ablation (forecast-blind) baseline:
-```bash
-python train_agent.py
-```
+## What changes when stock is limited?
 
-### Step 5: Generate Explainability Charts
-Run SHAP analysis to calculate Q-value feature importance and plot waterfall attributions:
-```bash
-python shap_analysis.py
-```
+Each day the pricing rule compares 0.9×, 1.0×, 1.1× and 1.2× the reference price. It picks the multiplier with the highest predicted revenue, then scores that choice using the day's observed sales as a proxy for demand at 1.0×. Capacity resets daily.
 
-### Step 6: Backtest Pricing Policies
-Simulate and save comparisons between different strategies on historical periods:
-```bash
-python backtest_results.py
-```
+**Simulated revenue difference against the best single fixed multiplier in hindsight**
 
-### Step 7: Launch Streamlit Dashboard
-Interact with the dynamic pricing agent via a GUI:
-```bash
-streamlit run app.py
-```
+| Daily capacity | Low sensitivity (0.5) | Medium (1.5) | High (2.5) |
+| ---: | ---: | ---: | ---: |
+| 3,500 | 0.00% | +1.48% | +3.10% |
+| 4,500 | 0.00% | +2.15% | +2.21% |
+| 6,000 | 0.00% | +0.86% | +0.69% |
 
----
+At low sensitivity, the highest price wins every day. Even a perfect forecast would add no value in that setting. At higher sensitivity, the choice depends on how much inventory the store expects to sell.
 
-## 🔍 Key Insights from SHAP Analysis
-* **Primary Driver:** **Inventory Level** and **Predicted Demand** are the primary contributors to the agent's pricing decisions.
-* When inventory is **high** and demand is **low**, the agent dynamically lowers the multiplier to clearance discount levels (e.g., `0.8x`) to clear dead stock and minimize holding costs.
-* When a demand surge is **forecasted**, the agent proactively increases the multiplier to `1.4x` or `1.5x` before the surge occurs, capturing premium margins without causing early stockouts.
+Rossmann records store sales in monetary terms. This exercise treats their magnitude as a demand index. Capacity and revenue are therefore illustrative. Estimating actual profit would require product prices, quantities, costs, availability and evidence of how buyers respond to price changes.
+
+## Explore the research prototypes
+
+| Area | Entry points | What to look for |
+| --- | --- | --- |
+| Time series | [Prophet](prophet_forecaster.py), [PyTorch LSTM](lstm_forecaster.py), [ensemble](ensemble_forecaster.py) | Seasonal patterns and sequence models |
+| Reinforcement learning | [Gymnasium environment](retail_env.py), [DQN and PPO training](train_agent.py) | How inventory and time influence a sequence of prices |
+| Interpretability | [SHAP analysis](shap_analysis.py), [Streamlit](app.py) | Which inputs influence the agent's action scores |
+| Web app | [FastAPI](backend/api.py), [React](frontend/src/App.tsx) | Explore the saved policy and benchmark results |
+
+For the optional Streamlit demo, install `python -m pip install -r requirements-research.txt` and run `streamlit run app.py`. For the web version run `python -m uvicorn api:app --app-dir backend` from the root and run `npm ci` followed by `npm run dev` inside `frontend/`.
+
+The research prototypes use separate evaluation setups. The original ensemble selects weights using evaluation errors, and the saved RL runs end on different days. Their outputs are exploratory. The benchmark above fits its own model and compares policies on identical dates.
+
+## Data and attribution
+
+The sales series comes from [Rossmann Store Sales on Kaggle](https://www.kaggle.com/competitions/rossmann-store-sales/data). For the original preprocessing workflow, obtain `train.csv` and `store.csv` under the [competition rules](https://www.kaggle.com/competitions/rossmann-store-sales/rules), put them in `data/raw/`, then run `python feature_engineering.py`. Regenerating the Prophet export changes the benchmark input and can change the scores. Use the committed export for the table above.
+
+Optional external analyses use separately obtained Superstore and [Instacart](https://www.kaggle.com/competitions/instacart-market-basket-analysis/data) data. Each source retains its own terms. This repository grants no additional rights to third-party data.

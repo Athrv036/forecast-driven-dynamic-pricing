@@ -59,7 +59,7 @@ model.fit(train)
 
 # ── 8. Predict on test period ─────────────────────────────────────────────────
 #  Create a future dataframe covering the test period dates
-future   = model.make_future_dataframe(periods=len(test), freq="D")
+future = df[["ds"]].copy()  # Trading days exclude closures, so use the observed dates.
 forecast = model.predict(future)
 
 # Align predictions with the test set

@@ -19,18 +19,18 @@ export const BacktestResults = () => {
       
       <div className="flex items-center gap-2 mb-6">
         <Trophy className="text-accent" size={24} />
-        <h3 className="text-xl font-bold">Backtest Performance</h3>
+        <h3 className="text-xl font-bold">Ridge pricing simulation · 120 trading days</h3>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10">
         <div className="p-5 rounded-xl bg-background/50 border border-card-border">
-          <p className="text-sm text-foreground/60 mb-2">Total Generated Revenue</p>
+          <p className="text-sm text-foreground/60 mb-2">Simulated revenue index</p>
           <p className="text-3xl font-mono font-bold text-white mb-1">
-            ${(metrics.total_revenue / 1000000).toFixed(1)}M
+            {Math.round(metrics.total_revenue).toLocaleString('en-US')}
           </p>
           <div className="flex items-center gap-1 text-xs text-success bg-success/10 w-fit px-2 py-1 rounded">
             <TrendingUp size={12} />
-            <span>Optimal RL Policy</span>
+            <span>Capacity 4,500 · Elasticity 1.5</span>
           </div>
         </div>
 
@@ -38,15 +38,15 @@ export const BacktestResults = () => {
           <div className="absolute -right-4 -bottom-4 opacity-10">
             <TrendingUp size={100} />
           </div>
-          <p className="text-sm text-foreground/60 mb-2">Revenue Lift vs Static</p>
+          <p className="text-sm text-foreground/60 mb-2">Difference vs best fixed price</p>
           <p className="text-3xl font-mono font-bold text-success mb-1">
-            +{metrics.revenue_lift}%
+            {metrics.revenue_lift > 0 ? '+' : ''}{metrics.revenue_lift}%
           </p>
-          <p className="text-xs text-foreground/50">Compared to best static price</p>
+          <p className="text-xs text-foreground/50">Best fixed multiplier {metrics.best_multiplier.toFixed(1)}×</p>
         </div>
 
         <div className="p-5 rounded-xl bg-background/50 border border-card-border">
-          <p className="text-sm text-foreground/60 mb-2">Forecast Accuracy (RMSE)</p>
+          <p className="text-sm text-foreground/60 mb-2">Sales forecast error (RMSE)</p>
           <p className="text-3xl font-mono font-bold text-white mb-1">
             {metrics.forecast_rmse.toFixed(1)}
           </p>

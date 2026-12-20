@@ -15,7 +15,7 @@ export const HeroBanner = () => {
           className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-sm font-medium mb-6"
         >
           <Activity size={16} className="animate-pulse" />
-          <span>Live Demo</span>
+          <span>Research simulation</span>
         </motion.div>
         
         <motion.h1 
@@ -33,7 +33,7 @@ export const HeroBanner = () => {
           transition={{ duration: 0.6, delay: 0.2 }}
           className="text-xl md:text-2xl text-foreground/80 max-w-3xl font-light mb-8"
         >
-          AI-powered pricing engine using forecasting, reinforcement learning, and explainability.
+          Explore DQN price choices under assumed demand. Historical simulations span different time periods and do not measure real revenue gains.
         </motion.p>
         
         <motion.div
