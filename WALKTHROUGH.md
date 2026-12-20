@@ -1,6 +1,6 @@
 # From yesterday's sales to today's price
 
-Start with [benchmark.py](benchmark.py). The four functions below tell the story.
+Start with [benchmark.py](src/evaluation/benchmark.py). The four functions below tell the story.
 
 ## 1. Give the model only what the store knows
 

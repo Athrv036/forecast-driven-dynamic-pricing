@@ -28,6 +28,7 @@ Analysing and documenting these patterns quantifies the distribution shift
 and informs re-training or fine-tuning decisions.
 """
 
+from src.paths import ROOT
 import os
 import numpy as np
 import pandas as pd
@@ -38,14 +39,11 @@ import seaborn as sns
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 # ── Output paths ───────────────────────────────────────────────────
-os.makedirs("reports/figures", exist_ok=True)
-os.makedirs("data/external",   exist_ok=True)
 
-RETAIL_PATH    = "data/external/stores_sales_forecasting.csv"
-INSTACART_PATH = "data/external/orders.csv"
+RETAIL_PATH    = ROOT / "data/external/stores_sales_forecasting.csv"
+INSTACART_PATH = ROOT / "data/external/orders.csv"
 
 # ── Plot style ─────────────────────────────────────────────────────
-plt.style.use("seaborn-v0_8-darkgrid")
 COLORS = {"actual": "#2c3e50", "forecast": "#e74c3c",
           "bar": "#3498db", "accent": "#27ae60"}
 
@@ -277,6 +275,9 @@ def save_summary(rows: list, path: str):
 # ══════════════════════════════════════════════════════════════════
 
 def main():
+    plt.style.use("seaborn-v0_8-darkgrid")
+    os.makedirs(ROOT / "data/external",   exist_ok=True)
+    os.makedirs(ROOT / "reports/figures", exist_ok=True)
     summary_rows = []
 
     # ── RETAIL DATASET ─────────────────────────────────────────────
@@ -306,10 +307,10 @@ def main():
         "RMSE": metrics["RMSE"],
         "Note": "7-day rolling mean on aggregated daily sales",
     }])
-    results_df.to_csv("reports/external_validation_results.csv", index=False)
+    results_df.to_csv(ROOT / "reports/external_validation_results.csv", index=False)
     print("  Saved -> reports/external_validation_results.csv")
 
-    plot_retail_forecast(daily, "reports/figures/retail_forecast_validation.png")
+    plot_retail_forecast(daily, ROOT / "reports/figures/retail_forecast_validation.png")
 
     summary_rows.append({
         "Dataset":       "Retail Sales",
@@ -328,8 +329,8 @@ def main():
     print("=" * 60)
 
     inst_df  = load_instacart(INSTACART_PATH)
-    by_day   = plot_orders_by_day(inst_df,  "reports/figures/instacart_orders_by_day.png")
-    by_hour  = plot_orders_by_hour(inst_df, "reports/figures/instacart_orders_by_hour.png")
+    by_day   = plot_orders_by_day(inst_df,  ROOT / "reports/figures/instacart_orders_by_day.png")
+    by_hour  = plot_orders_by_hour(inst_df, ROOT / "reports/figures/instacart_orders_by_hour.png")
 
     peak_day  = by_day.idxmax()
     peak_hour = int(by_hour.idxmax())
@@ -349,7 +350,7 @@ def main():
 
     # ── ROSSMANN REFERENCE ROW ─────────────────────────────────────
     # Include the original training dataset in the summary for comparison
-    rossmann_path = "data/processed/ensemble_forecast.csv"
+    rossmann_path = ROOT / "data/processed/ensemble_forecast.csv"
     if os.path.exists(rossmann_path):
         rdf = pd.read_csv(rossmann_path)
         summary_rows.append({
@@ -367,7 +368,7 @@ def main():
     print("\n" + "=" * 60)
     print("  EXTERNAL DATASET SUMMARY")
     print("=" * 60)
-    save_summary(summary_rows, "reports/external_dataset_summary.csv")
+    save_summary(summary_rows, ROOT / "reports/external_dataset_summary.csv")
 
     # ── COMPARISON HEATMAP ─────────────────────────────────────────
     # Cross-day demand heatmap: shows how Instacart patterns align with
@@ -378,7 +379,7 @@ def main():
     by_day_norm = (by_day - by_day.min()) / (by_day.max() - by_day.min() + 1e-9)
 
     # Rossmann DayOfWeek from raw (Mon=1 … Sun=7 in Rossmann encoding)
-    rdf_raw_path = "data/raw/train.csv"
+    rdf_raw_path = ROOT / "data/raw/train.csv"
     if os.path.exists(rdf_raw_path):
         rdf_raw = pd.read_csv(rdf_raw_path, usecols=["DayOfWeek", "Sales"],
                               nrows=200_000)
@@ -413,7 +414,7 @@ def main():
         ax_h.set_title("Normalised Demand by Day — Rossmann vs Instacart",
                         fontsize=13, fontweight="bold")
         plt.tight_layout()
-        fig_h.savefig("reports/figures/cross_dataset_demand_heatmap.png", dpi=150)
+        fig_h.savefig(ROOT / "reports/figures/cross_dataset_demand_heatmap.png", dpi=150)
         plt.close(fig_h)
         print("  Saved -> reports/figures/cross_dataset_demand_heatmap.png")
     else:

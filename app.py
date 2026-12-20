@@ -3,6 +3,7 @@ app.py — Forecast-Driven Dynamic Pricing Dashboard
 Streamlit application for the RL pricing agent.
 """
 
+from src.paths import ROOT
 import os
 import numpy as np
 import pandas as pd
@@ -28,7 +29,7 @@ MAX_INVENTORY      = 100_000
 MAX_FORECAST       = 5_200.0   # ~max from ensemble_forecast.csv prophet column
 DAYS               = ["Monday", "Tuesday", "Wednesday", "Thursday",
                        "Friday", "Saturday", "Sunday"]
-EPISODE_LENGTH     = max(len(pd.read_csv("data/processed/ensemble_forecast.csv")), 1) if os.path.exists("data/processed/ensemble_forecast.csv") else 145
+EPISODE_LENGTH     = max(len(pd.read_csv(ROOT / "data/processed/ensemble_forecast.csv")), 1) if os.path.exists(ROOT / "data/processed/ensemble_forecast.csv") else 145
 
 # ── Custom CSS ─────────────────────────────────────────────────────
 st.markdown("""
@@ -92,7 +93,7 @@ st.markdown("""
 
 # ── Model loader (cached) ──────────────────────────────────────────
 @st.cache_resource
-def load_model(path="models/dqn_agent.zip"):
+def load_model(path=ROOT / "models/dqn_agent.zip"):
     if not os.path.exists(path):
         return None
     try:
@@ -230,7 +231,7 @@ def main():
     model = load_model()
     if model is None:
         st.error("⚠️ Model file `models/dqn_agent.zip` not found. "
-                 "Please run `train_agent.py` first.")
+                 "Please run `python -m src.rl.train_agent` first.")
         st.stop()
 
     # ── Sidebar ────────────────────────────────────────────────────
@@ -463,7 +464,7 @@ def main():
 
     # ── SHAP section ───────────────────────────────────────────────
     st.markdown("### 🔍 Model Explainability (SHAP)")
-    shap_path = "reports/shap/feature_importance.csv"
+    shap_path = ROOT / "reports/shap/feature_importance.csv"
 
     if os.path.exists(shap_path):
         shap_df = pd.read_csv(shap_path)
@@ -492,12 +493,12 @@ def main():
             > over the no-forecast ablation model.
             """)
     else:
-        st.info("Run `shap_analysis.py` to generate feature importance data.")
+        st.info("Run `python -m src.evaluation.shap_analysis` to generate feature importance data.")
 
     st.markdown("<br>", unsafe_allow_html=True)
 
     # ── Backtest results snapshot ──────────────────────────────────
-    backtest_path = "data/processed/backtest_results.csv"
+    backtest_path = ROOT / "data/processed/backtest_results.csv"
     if os.path.exists(backtest_path):
         st.markdown("### 📋 Backtest Performance Summary")
         bt = pd.read_csv(backtest_path)

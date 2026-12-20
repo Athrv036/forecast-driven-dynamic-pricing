@@ -1,4 +1,4 @@
-import os
+from src.paths import ROOT
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -25,10 +25,10 @@ def describe_behavior(multiplier, inventory, forecast, remaining_steps):
     return "Mild discounting to keep sell-through moving."
 
 
-def main():
-    os.makedirs("reports/figures", exist_ok=True)
+def main(output_path=ROOT / "reports/figures/scenario_pricing_behavior.png"):
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    model = DQN.load("models/dqn_agent.zip")
+    model = DQN.load(ROOT / "models/dqn_agent.zip")
 
     scenarios = [
         ("High Demand Spike", {"inventory": 0.3, "forecast": 0.9, "remaining_steps": 0.2}),
@@ -96,9 +96,18 @@ def main():
         )
 
     plt.tight_layout()
-    output_path = "reports/figures/scenario_pricing_behavior.png"
     plt.savefig(output_path, dpi=150)
     print(f"Saved figure to {output_path}")
+    plt.close()
+    return chosen_multipliers
+
+
+def test_scenario_report(tmp_path):
+    path = tmp_path / "scenarios.png"
+    choices = main(path)
+    assert len(choices) == 5
+    assert all(price in ACTION_MULTIPLIERS for price in choices)
+    assert path.read_bytes().startswith(b"\x89PNG")
 
 
 if __name__ == "__main__":

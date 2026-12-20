@@ -1,3 +1,4 @@
+from src.paths import ROOT
 import gymnasium as gym
 from gymnasium import spaces
 import numpy as np
@@ -33,7 +34,7 @@ class RetailPricingEnv(gym.Env):
     granularity for effective pricing strategies.
     """
 
-    def __init__(self, data_path="data/processed/ensemble_forecast.csv", 
+    def __init__(self, data_path=ROOT / "data/processed/ensemble_forecast.csv",
                  base_price=100, initial_inventory=50000, 
                  elasticity=1.5, stockout_penalty=1000, holding_cost_rate=0.02,
                  include_forecast=True, episode_length=60):

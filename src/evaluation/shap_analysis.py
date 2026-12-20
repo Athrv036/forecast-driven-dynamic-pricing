@@ -26,6 +26,7 @@ confirms that Stage 1 forecasting is genuinely driving the pricing strategy,
 providing strong justification for the entire two-stage architecture.
 """
 
+from src.paths import ROOT
 import os
 import shap
 import numpy as np
@@ -35,7 +36,7 @@ matplotlib.use("Agg")   # non-interactive backend so it works without a display
 import matplotlib.pyplot as plt
 import torch
 from stable_baselines3 import DQN
-from retail_env import RetailPricingEnv
+from src.rl.retail_env import RetailPricingEnv
 
 
 # ------------------------------------------------------------------
@@ -87,15 +88,15 @@ def make_q_value_fn(model):
 # Main
 # ------------------------------------------------------------------
 def main():
-    os.makedirs("reports/figures", exist_ok=True)
-    os.makedirs("reports/shap",    exist_ok=True)
+    os.makedirs(ROOT / "reports/figures", exist_ok=True)
+    os.makedirs(ROOT / "reports/shap",    exist_ok=True)
 
     # ── 1. Load the trained forecast-aware DQN agent ──────────────
-    model_path = "models/dqn_agent.zip"
+    model_path = ROOT / "models/dqn_agent.zip"
     if not os.path.exists(model_path):
         raise FileNotFoundError(
             f"Trained model not found at '{model_path}'. "
-            "Please run train_agent.py first."
+            "Please run python -m src.rl.train_agent first."
         )
     print(f"Loading model from {model_path} ...")
     env = RetailPricingEnv(include_forecast=True, initial_inventory=500000)
@@ -193,7 +194,7 @@ def main():
         "mean_abs_shap": global_importance,
     }).sort_values("mean_abs_shap", ascending=False).reset_index(drop=True)
 
-    importance_df.to_csv("reports/shap/feature_importance.csv", index=False)
+    importance_df.to_csv(ROOT / "reports/shap/feature_importance.csv", index=False)
     print("\nGlobal Feature Importance:")
     print(importance_df.to_string(index=False))
 
@@ -207,7 +208,7 @@ def main():
     ax_bar.set_title("Global Feature Importance — DQN Pricing Agent", fontsize=13, fontweight="bold")
     ax_bar.axvline(0, color="grey", linewidth=0.8)
     plt.tight_layout()
-    bar_path = "reports/figures/shap_bar_plot.png"
+    bar_path = ROOT / "reports/figures/shap_bar_plot.png"
     fig_bar.savefig(bar_path, dpi=150)
     plt.close(fig_bar)
     print(f"\nSaved -> {bar_path}")
@@ -248,7 +249,7 @@ def main():
     plt.colorbar(sm, ax=ax_sum, label="Feature value (low -> high)")
     ax_sum.grid(axis="x", linestyle="--", alpha=0.5)
     plt.tight_layout()
-    summary_path = "reports/figures/shap_summary_plot.png"
+    summary_path = ROOT / "reports/figures/shap_summary_plot.png"
     fig_summary.savefig(summary_path, dpi=150, bbox_inches="tight")
     plt.close(fig_summary)
     print(f"Saved -> {summary_path}")
@@ -304,14 +305,14 @@ def main():
     )
     ax_force.legend(fontsize=9)
     plt.tight_layout()
-    force_path = "reports/figures/shap_force_plot.png"
+    force_path = ROOT / "reports/figures/shap_force_plot.png"
     fig_force.savefig(force_path, dpi=150, bbox_inches="tight")
     plt.close(fig_force)
     print(f"Saved -> {force_path}")
 
     # ── 10. Save full SHAP matrix to CSV ──────────────────────────
     shap_df = pd.DataFrame(mean_abs_shap, columns=feature_names)
-    shap_df.to_csv("reports/shap/shap_values.csv", index=False)
+    shap_df.to_csv(ROOT / "reports/shap/shap_values.csv", index=False)
     print(f"Saved -> reports/shap/shap_values.csv")
 
     # ── 11. Final Summary ──────────────────────────────────────────

@@ -1,3 +1,4 @@
+from src.paths import ROOT
 import os
 import time
 import math
@@ -9,7 +10,7 @@ import matplotlib.pyplot as plt
 
 from stable_baselines3 import DQN, PPO
 from stable_baselines3.common.callbacks import BaseCallback
-from retail_env import RetailPricingEnv
+from src.rl.retail_env import RetailPricingEnv
 
 """
 Why more timesteps improve learning:
@@ -96,10 +97,10 @@ def main():
     print(f"Set random seed for reproducibility: {SEED}")
     
     # Create directories
-    os.makedirs("models", exist_ok=True)
-    os.makedirs("reports/figures", exist_ok=True)
-    os.makedirs("data/processed", exist_ok=True)
-    os.makedirs("logs", exist_ok=True)
+    os.makedirs(ROOT / "models", exist_ok=True)
+    os.makedirs(ROOT / "reports/figures", exist_ok=True)
+    os.makedirs(ROOT / "data/processed", exist_ok=True)
+    os.makedirs(ROOT / "logs", exist_ok=True)
     
     print("\nInitializing Environments with 50,000 inventory (realistic stock pressure)...")
     env_with_forecast = RetailPricingEnv(include_forecast=True,  initial_inventory=50000)
@@ -136,9 +137,9 @@ def main():
     print("\n--- Training Agent A: DQN with Forecast ---")
     start_time = time.time()
     dqn_model = DQN("MlpPolicy", env_with_forecast, **dqn_hyperparams,
-                    tensorboard_log="logs/", verbose=0, seed=SEED)
+                    tensorboard_log=str(ROOT / "logs"), verbose=0, seed=SEED)
     dqn_model.learn(total_timesteps=TOTAL_TIMESTEPS, callback=CustomLoggingCallback())
-    dqn_model.save("models/dqn_agent.zip")
+    dqn_model.save(ROOT / "models/dqn_agent.zip")
     print(f"DQN (Forecast) Training Time: {time.time() - start_time:.2f}s")
     
     # --------------------------------------------------
@@ -148,7 +149,7 @@ def main():
     from stable_baselines3 import PPO
     ppo_model = None
     try:
-        ppo_model = PPO.load("models/ppo_agent.zip", env=env_with_forecast)
+        ppo_model = PPO.load(ROOT / "models/ppo_agent.zip", env=env_with_forecast)
         print("PPO model loaded from models/ppo_agent.zip")
     except ValueError as exc:
         print(f"Skipping PPO evaluation because the saved model is incompatible with the new observation space: {exc}")
@@ -159,9 +160,9 @@ def main():
     print("\n--- Training Agent C: DQN without Forecast (Ablation) ---")
     start_time = time.time()
     dqn_ablation_model = DQN("MlpPolicy", env_no_forecast, **dqn_hyperparams,
-                             tensorboard_log="logs/", verbose=0, seed=SEED)
+                             tensorboard_log=str(ROOT / "logs"), verbose=0, seed=SEED)
     dqn_ablation_model.learn(total_timesteps=TOTAL_TIMESTEPS, callback=CustomLoggingCallback())
-    dqn_ablation_model.save("models/dqn_ablation.zip")
+    dqn_ablation_model.save(ROOT / "models/dqn_ablation.zip")
     print(f"DQN (No Forecast) Training Time: {time.time() - start_time:.2f}s")
     
     
@@ -192,7 +193,7 @@ def main():
     if ppo_model is not None:
         results_rows.insert(1, {"Model": "PPO_with_Forecast", "Total_Reward": ppo_total_reward})
     results_df = pd.DataFrame(results_rows)
-    results_df.to_csv("data/processed/rl_comparison_results.csv", index=False)
+    results_df.to_csv(ROOT / "data/processed/rl_comparison_results.csv", index=False)
     
     # --------------------------------------------------
     # Step 7: Generate Updated Reward Plot
@@ -215,7 +216,7 @@ def main():
     plt.grid(True, linestyle='--', alpha=0.7)
     
     plt.tight_layout()
-    plot_path = "reports/figures/reward_comparison.png"
+    plot_path = ROOT / "reports/figures/reward_comparison.png"
     plt.savefig(plot_path, dpi=150)
     print(f"Plot saved to {plot_path}")
     

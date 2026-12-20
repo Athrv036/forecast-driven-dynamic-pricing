@@ -1,6 +1,6 @@
 """Forecast the next observed trading day, then simulate daily pricing decisions."""
 
-from pathlib import Path
+from src.paths import ROOT
 
 import numpy as np
 import pandas as pd
@@ -8,7 +8,6 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / "data/processed/prophet_forecast.csv"
 OUTPUT = ROOT / "results"
 HORIZON = 120

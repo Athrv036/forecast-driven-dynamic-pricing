@@ -2,12 +2,20 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 # Relative imports from the backend package
-from schemas import PricingRequest, PricingResponse
-from pricing_engine import predict_price
-from shap_loader import get_shap_summary
-from backtest_loader import get_backtest_summary
-from validation_loader import get_validation_summary
-from utils import get_project_metrics
+if __package__:
+    from .schemas import PricingRequest, PricingResponse
+    from .pricing_engine import predict_price
+    from .shap_loader import get_shap_summary
+    from .backtest_loader import get_backtest_summary
+    from .validation_loader import get_validation_summary
+    from .utils import get_project_metrics
+else:  # Support uvicorn api:app --app-dir backend
+    from schemas import PricingRequest, PricingResponse
+    from pricing_engine import predict_price
+    from shap_loader import get_shap_summary
+    from backtest_loader import get_backtest_summary
+    from validation_loader import get_validation_summary
+    from utils import get_project_metrics
 
 app = FastAPI(
     title="Dynamic Pricing API",

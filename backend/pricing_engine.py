@@ -1,6 +1,10 @@
 import numpy as np
-from schemas import PricingRequest, PricingResponse
-from model_loader import load_model
+if __package__:
+    from .schemas import PricingRequest, PricingResponse
+    from .model_loader import load_model
+else:  # Support uvicorn api:app --app-dir backend
+    from schemas import PricingRequest, PricingResponse
+    from model_loader import load_model
 
 # Constants for normalization (matching retail_env.py)
 MAX_PRICE = 200.0

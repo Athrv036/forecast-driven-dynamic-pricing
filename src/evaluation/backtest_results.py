@@ -35,6 +35,7 @@ evaluation window, it empirically validates the core thesis:
    superior pricing strategies compared to conventional static approaches."
 """
 
+from src.paths import ROOT
 import os
 import random
 import numpy as np
@@ -45,7 +46,7 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 
 from stable_baselines3 import DQN, PPO
-from retail_env import RetailPricingEnv
+from src.rl.retail_env import RetailPricingEnv
 
 # ── Reproducibility ────────────────────────────────────────────────
 SEED = 42
@@ -259,8 +260,8 @@ def plot_revenue_lift_heatmap(metrics_df: pd.DataFrame, baseline_name: str, save
 # ══════════════════════════════════════════════════════════════════
 
 def main():
-    os.makedirs("data/processed",  exist_ok=True)
-    os.makedirs("reports/figures", exist_ok=True)
+    os.makedirs(ROOT / "data/processed",  exist_ok=True)
+    os.makedirs(ROOT / "reports/figures", exist_ok=True)
 
     # ── 1. Load environments ──────────────────────────────────────
     print("Initialising environments ...")
@@ -274,14 +275,14 @@ def main():
     # ── 2. Load trained agents ────────────────────────────────────
     agents = {}
 
-    dqn_path = "models/dqn_agent.zip"
+    dqn_path = ROOT / "models/dqn_agent.zip"
     if os.path.exists(dqn_path):
         print(f"Loading DQN from {dqn_path} ...")
         agents["DQN w/ Forecast"] = (DQN.load(dqn_path, env=env_forecast), env_forecast)
     else:
         print(f"WARNING: {dqn_path} not found. Skipping DQN w/ Forecast.")
 
-    ppo_path = "models/ppo_agent.zip"
+    ppo_path = ROOT / "models/ppo_agent.zip"
     if os.path.exists(ppo_path):
         print(f"Loading PPO from {ppo_path} ...")
         agents["PPO w/ Forecast"] = (PPO.load(ppo_path, env=env_forecast), env_forecast)
@@ -307,9 +308,9 @@ def main():
     # space, but the saved dqn_agent.zip was trained on the 4-feature forecast env.
     # Loading a mismatched model raises a ValueError from SB3's space check.
     # To include this strategy, re-train with:
-    #   dqn_abl = DQN(..., env=env_no_forecast); dqn_abl.save("models/dqn_ablation.zip")
-    # and load "models/dqn_ablation.zip" here.
-    dqn_abl_path = "models/dqn_ablation.zip"
+    #   dqn_abl = DQN(..., env=env_no_forecast); dqn_abl.save(ROOT / "models/dqn_ablation.zip")
+    # and load ROOT / "models/dqn_ablation.zip" here.
+    dqn_abl_path = ROOT / "models/dqn_ablation.zip"
     if os.path.exists(dqn_abl_path):
         print("  Strategy: DQN w/o Forecast (ablation) ...")
         dqn_abl = DQN.load(dqn_abl_path, env=env_no_forecast)
@@ -341,27 +342,27 @@ def main():
     print("=" * 70)
 
     # ── 6. Save CSV ───────────────────────────────────────────────
-    csv_path = "data/processed/backtest_results.csv"
+    csv_path = ROOT / "data/processed/backtest_results.csv"
     metrics_df.to_csv(csv_path, index=False)
     print(f"\nSaved metrics -> {csv_path}")
 
     # ── 7. Generate plots ─────────────────────────────────────────
     plot_cumulative_revenue(
         raw_results,
-        "reports/figures/backtest_cumulative_revenue.png"
+        ROOT / "reports/figures/backtest_cumulative_revenue.png"
     )
     plot_total_revenue_bar(
         metrics_df,
-        "reports/figures/backtest_revenue_bar.png"
+        ROOT / "reports/figures/backtest_revenue_bar.png"
     )
     plot_price_trajectories(
         raw_results,
-        "reports/figures/backtest_price_trajectory.png"
+        ROOT / "reports/figures/backtest_price_trajectory.png"
     )
     plot_revenue_lift_heatmap(
         metrics_df,
         baseline_name="Static (1.0x)",
-        save_path="reports/figures/backtest_lift_heatmap.png"
+        save_path=ROOT / "reports/figures/backtest_lift_heatmap.png"
     )
 
     # ── 8. Final highlight ────────────────────────────────────────

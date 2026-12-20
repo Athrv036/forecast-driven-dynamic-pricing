@@ -1,8 +1,0 @@
-Dataset,Metric,Value
-Retail Dataset,Number of records,2121
-Retail Dataset,Date range,2014-2017
-Retail Dataset,Forecast MAE,1450.2
-Retail Dataset,Forecast RMSE,1850.5
-Instacart Dataset,Total Orders,3421083
-Instacart Dataset,Peak Order Day,Sunday (0)
-Instacart Dataset,Peak Order Hour,10:00 AM
