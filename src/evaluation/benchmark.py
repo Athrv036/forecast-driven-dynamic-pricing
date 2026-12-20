@@ -113,6 +113,8 @@ def main():
     fixed = scenarios.filter(like="fixed_").max(axis=1)
     scenarios["ridge_vs_best_fixed_pct"] = 100 * (scenarios.ridge / fixed - 1)
     OUTPUT.mkdir(exist_ok=True)
+    # Keep observations and one-step predictions on the same calendar for RL replay.
+    frame[["actual", "ridge"]].to_csv(OUTPUT / "rl_inputs.csv", index_label="date")
     metrics.to_csv(OUTPUT / "accuracy.csv", float_format="%.2f")
     scenarios.to_csv(OUTPUT / "pricing.csv", index=False, float_format="%.3f")
     print(f"{len(y)} observations | {frame.index[0].date()} to {frame.index[-1].date()}")

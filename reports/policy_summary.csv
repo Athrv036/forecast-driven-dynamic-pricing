@@ -1,4 +1,9 @@
-Metric,Value
-Most common multiplier selected,0.9x
-Average multiplier,0.95x
-Policy convergence behavior,Stable convergence after 50k timesteps
+Multiplier,Static (1.0x),Static (1.2x),DQN w/ Forecast,PPO w/ Forecast,DQN w/o Forecast
+0.9,0,0,0,0,10
+1.0,60,0,0,19,15
+1.1,0,0,23,1,7
+1.2,0,60,0,1,28
+1.3,0,0,12,3,0
+1.4,0,0,12,0,0
+1.5,0,0,13,24,0
+1.6,0,0,0,12,0

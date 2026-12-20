@@ -18,12 +18,8 @@ objective (maximised cumulative reward) across non-stationary episodes. The
 Q-network input is the *state*, not raw data, so explainability must be applied
 to the Q-network itself rather than a downstream predictor.
 
-Why this matters for business trust:
---------------------------------------
-A pricing agent that humans cannot interrogate is hard to deploy in practice.
-If the SHAP values show that "predicted_demand" has the highest importance, it
-confirms that Stage 1 forecasting is genuinely driving the pricing strategy,
-providing strong justification for the entire two-stage architecture.
+These values describe sensitivity of model scores on sampled synthetic states.
+They cannot establish a causal impact on sales or profit.
 """
 
 from src.paths import ROOT
@@ -49,8 +45,8 @@ def collect_states(model, env, n_episodes=3):
     keep the SHAP computation affordable.
     """
     all_states = []
-    for _ in range(n_episodes):
-        obs, _ = env.reset()
+    for episode in range(n_episodes):
+        obs, _ = env.reset(seed=42 + episode)
         done = False
         while not done:
             all_states.append(obs.copy())
@@ -88,6 +84,7 @@ def make_q_value_fn(model):
 # Main
 # ------------------------------------------------------------------
 def main():
+    torch.set_num_threads(1)
     os.makedirs(ROOT / "reports/figures", exist_ok=True)
     os.makedirs(ROOT / "reports/shap",    exist_ok=True)
 
@@ -99,7 +96,7 @@ def main():
             "Please run python -m src.rl.train_agent first."
         )
     print(f"Loading model from {model_path} ...")
-    env = RetailPricingEnv(include_forecast=True, initial_inventory=500000)
+    env = RetailPricingEnv(training=True)
     model = DQN.load(model_path, env=env)
     print("Model loaded successfully.")
 
@@ -326,14 +323,6 @@ def main():
     print(f"  SHAP force plot         : {force_path}")
     print(f"  Feature importance CSV  : reports/shap/feature_importance.csv")
     print("=" * 55)
-
-    if top_feature == "norm_predicted_demand":
-        print("\n[RESULT] The demand forecast is the PRIMARY driver of pricing "
-              "decisions, validating the Stage 1 -> Stage 2 pipeline hypothesis.")
-    else:
-        print(f"\n[RESULT] '{top_feature}' is the primary driver. The agent may "
-              "need more training for the forecast signal to dominate.")
-
 
 if __name__ == "__main__":
     main()

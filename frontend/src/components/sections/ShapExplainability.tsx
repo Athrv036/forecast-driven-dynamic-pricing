@@ -25,7 +25,7 @@ export const ShapExplainability = () => {
       </div>
       
       <p className="text-sm text-foreground/70 mb-6">
-        Inventory levels and temporal features (Day of Week) consistently drive the majority of the agent's pricing adjustments.
+        Average absolute contribution to DQN action scores across sampled states.
       </p>
 
       <div className="flex-grow min-h-[250px]">
@@ -38,7 +38,7 @@ export const ShapExplainability = () => {
               <Tooltip 
                 cursor={{fill: 'rgba(255,255,255,0.05)'}} 
                 contentStyle={{backgroundColor: '#050B14', borderColor: 'rgba(14, 165, 233, 0.3)', borderRadius: '8px'}}
-                formatter={(value: any) => [Math.round(value).toLocaleString(), 'Importance']}
+                formatter={(value: any) => [Number(value).toFixed(4), 'Importance']}
               />
               <Bar dataKey="importance" fill="#0ea5e9" radius={[0, 4, 4, 0]} maxBarSize={30} />
             </BarChart>

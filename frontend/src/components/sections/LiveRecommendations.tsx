@@ -59,16 +59,16 @@ export const LiveRecommendations = ({ response }: LiveRecommendationsProps) => {
       <MetricCard
         title="Recommended Price"
         value={`$${response.recommended_price.toFixed(2)}`}
-        subtitle="Optimized final price"
+        subtitle="Model recommendation"
         icon={DollarSign}
         colorClass="text-primary"
         delay={0.1}
       />
       
       <MetricCard
-        title="Adjusted Multiplier"
+        title="DQN multiplier"
         value={`${response.adjusted_multiplier.toFixed(2)}x`}
-        subtitle={`Raw RL: ${response.raw_multiplier.toFixed(2)}x`}
+        subtitle="Applied directly to the base price"
         icon={Percent}
         colorClass={isScarcity ? "text-success" : isClearance ? "text-danger" : "text-primary"}
         delay={0.2}

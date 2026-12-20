@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import type { ProjectMetrics } from '../../types';
-import { getProjectMetrics } from '../../services/api';
+import type { ProjectMetrics, BacktestSummary } from '../../types';
+import { getProjectMetrics, getBacktestSummary } from '../../services/api';
 import { Trophy, TrendingUp } from 'lucide-react';
 
 
 export const BacktestResults = () => {
   const [metrics, setMetrics] = useState<ProjectMetrics | null>(null);
 
+  const [backtest, setBacktest] = useState<BacktestSummary | null>(null);
+
   useEffect(() => {
+    getBacktestSummary().then(setBacktest).catch(console.error);
     getProjectMetrics().then(setMetrics).catch(console.error);
   }, []);
 
@@ -17,6 +20,24 @@ export const BacktestResults = () => {
     <div className="glass-card p-6 relative overflow-hidden">
       <div className="absolute top-0 right-0 p-12 bg-accent/10 rounded-full blur-3xl -mr-10 -mt-10" />
       
+      {backtest && (
+        <div className="mb-8 overflow-x-auto">
+          <h3 className="text-xl font-bold mb-3">RL simulation · {backtest.policies[0].Episode_Length} trading days</h3>
+          <table className="w-full text-sm text-right">
+            <thead><tr>
+              <th className="text-left">Policy</th><th>Revenue</th><th>Profit</th><th>Stockout days</th>
+            </tr></thead>
+            <tbody>{backtest.policies.map(row => (
+              <tr key={row.Strategy} className="border-t border-card-border">
+                <td className="text-left py-2">{row.Strategy}</td>
+                <td>{row.Total_Revenue.toLocaleString('en-US')}</td>
+                <td>{row.Total_Profit.toLocaleString('en-US')}</td>
+                <td>{row.Stockout_Days}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
       <div className="flex items-center gap-2 mb-6">
         <Trophy className="text-accent" size={24} />
         <h3 className="text-xl font-bold">Ridge pricing simulation · 120 trading days</h3>

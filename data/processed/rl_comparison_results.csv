@@ -1,3 +1,4 @@
 Model,Total_Reward
-DQN_with_Forecast,8454074.94209
-DQN_without_Forecast,4281409.706350001
+DQN w/ Forecast,64.40250366666668
+PPO w/ Forecast,63.863907833333336
+DQN w/o Forecast,58.32951666666667

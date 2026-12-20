@@ -1,12 +1,30 @@
+import { useEffect, useState } from 'react';
+import { predictPrice } from '../../services/api';
 import { Beaker } from 'lucide-react';
 
+const inputs = [
+  { name: 'High demand', inv: 20000, fc: 90, steps: 30 },
+  { name: 'Overstock', inv: 80000, fc: 20, steps: 30 },
+  { name: 'Balanced', inv: 50000, fc: 75, steps: 30 },
+  { name: 'End of season', inv: 60000, fc: 15, steps: 5 },
+];
+
 export const ScenarioAnalysis = () => {
-  const scenarios = [
-    { name: "High Demand Spike", inv: 20000, fc: 90, rl: "1.30x", final: "$130.00", strategy: "Scarcity Pricing" },
-    { name: "Overstock Clearance", inv: 80000, fc: 20, rl: "0.80x", final: "$80.00", strategy: "Clearance" },
-    { name: "Balanced Market", inv: 50000, fc: 50, rl: "1.00x", final: "$100.00", strategy: "Neutral" },
-    { name: "End-of-Season Push", inv: 60000, fc: 15, rl: "0.90x", final: "$90.00", strategy: "Clearance" }
-  ];
+  const [scenarios, setScenarios] = useState<Array<typeof inputs[number] & {
+    final: string; strategy: string;
+  }>>([]);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    Promise.all(inputs.map(async input => {
+      const result = await predictPrice({
+        base_price: 100, inventory: input.inv, forecast: input.fc,
+        day_of_week: 2, remaining_steps: input.steps,
+      });
+      return { ...input, final: '$' + result.recommended_price.toFixed(2),
+        strategy: result.strategy_label };
+    })).then(setScenarios).catch(() => setFailed(true));
+  }, []);
 
   return (
     <div className="glass-card p-6 h-full flex flex-col">
@@ -15,6 +33,8 @@ export const ScenarioAnalysis = () => {
         <h3 className="text-xl font-bold">Scenario Analysis</h3>
       </div>
       
+      <p className="text-sm mb-3">{failed ? 'Scenario predictions unavailable.' :
+        'Wednesday · $100 base · 30 days left, or 5 at end of season'}</p>
       <div className="overflow-x-auto flex-grow">
         <table className="w-full text-left text-sm">
           <thead>
@@ -35,8 +55,8 @@ export const ScenarioAnalysis = () => {
                 <td className="py-4 text-right font-mono font-bold text-primary">{s.final}</td>
                 <td className="py-4 text-right">
                   <span className={`text-xs px-2 py-1 rounded ${
-                    s.strategy === 'Scarcity Pricing' ? 'bg-success/10 text-success' :
-                    s.strategy === 'Clearance' ? 'bg-danger/10 text-danger' :
+                    s.strategy === 'Premium' ? 'bg-success/10 text-success' :
+                    s.strategy === 'Discount' ? 'bg-danger/10 text-danger' :
                     'bg-primary/10 text-primary'
                   }`}>
                     {s.strategy}

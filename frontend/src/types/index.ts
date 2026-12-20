@@ -19,6 +19,13 @@ export interface ShapSummary {
 }
 
 export interface BacktestSummary {
+  policies: Array<{
+    Strategy: string;
+    Total_Revenue: number;
+    Total_Profit: number;
+    Stockout_Days: number;
+    Episode_Length: number;
+  }>;
   dqn_revenue: number;
   static_revenue: number;
   revenue_lift_percentage: number;
@@ -26,6 +33,7 @@ export interface BacktestSummary {
 
 export interface ValidationMetrics {
   Dataset?: string;
+  Notes?: string;
   MAE?: number;
   RMSE?: number;
 }

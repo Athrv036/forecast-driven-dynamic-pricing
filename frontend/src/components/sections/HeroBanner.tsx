@@ -33,7 +33,7 @@ export const HeroBanner = () => {
           transition={{ duration: 0.6, delay: 0.2 }}
           className="text-xl md:text-2xl text-foreground/80 max-w-3xl font-light mb-8"
         >
-          Explore DQN price choices under assumed demand. Historical simulations span different time periods and do not measure real revenue gains.
+          Explore DQN price choices under assumed demand. Compare policies over 60 trading days of simulated sales.
         </motion.p>
         
         <motion.div

@@ -31,9 +31,27 @@ npm ci
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open [the dashboard](http://127.0.0.1:5173) and switch between High Demand and Overstock. Inspect `raw_multiplier` and `adjusted_multiplier` in the API response. The [pricing engine](backend/pricing_engine.py) applies inventory and demand rules after model inference.
+Open [the dashboard](http://127.0.0.1:5173) and try Overstock, Balanced and High Demand. The API returns the DQN's highest scoring price directly. Both multiplier fields carry that same value for client compatibility. If the model is unavailable, the API reports an error.
 
-**Known policy limitation.** The saved DQN returned 0.9× for all five fixed examples and 1,000 seeded synthetic states. The adjustment rules can produce different final prices. The forecast scores and pricing table below come from a separate Ridge benchmark.
+## Dynamic pricing results
+
+The DQN used **all nine multipliers** over [500 seeded market states](tests/test_actual_diversity.py). On the narrower Store 1 replay it chose four prices, from 1.1× through 1.5×. The same model serves the dashboard.
+
+| Policy | Simulated revenue | Simulated profit | Profit vs 1.0× |
+| --- | ---: | ---: | ---: |
+| Fixed 1.0× | 26,410,100 | 17,085,217 | — |
+| Fixed 1.2× | 26,297,280 | 18,479,848 | +8.16% |
+| DQN with forecast | 26,747,940 | 19,320,751 | +13.08% |
+| PPO with forecast | 26,335,920 | 19,159,172 | +12.14% |
+| DQN without forecast | 26,157,900 | 17,498,855 | +2.42% |
+
+[Full comparison](data/processed/backtest_results.csv) · [Action counts](reports/policy_summary.csv) · [SHAP scores](reports/shap/feature_importance.csv)
+
+![Cumulative scaled profit over the same 60 trading days](reports/figures/reward_comparison.png)
+
+All five policies saw the final 60 dates of the [walk-forward Ridge series](results/rl_inputs.csv), May 15 to July 25, 2015. Each started with 50,000 units, a reference price of 100 and a shipment of 30,000 units every seven trading days up to a 100,000-unit cap. No policy ran out of stock on this path. The DQN improved simulated revenue by **1.28%** and simulated profit by **13.08%** against fixed 1.0×. Costs and price response are assumptions. One store, one training seed and one replay cannot establish real-world gains or a reliable advantage over PPO.
+
+The agents trained for 32,768 steps each on synthetic markets with seed 42. The forecast-blind DQN omits only the forecast input. The [walkthrough](WALKTHROUGH.md) explains the reward, training distribution and how the RL replay differs from the simpler daily experiment below.
 
 ## Reproduce the benchmark
 
@@ -44,7 +62,7 @@ python -m pip install -r requirements.txt
 python -m src.evaluation.benchmark
 ```
 
-This CPU workflow reads the included sales history and writes two CSVs and a chart to `results/`. It requires neither server.
+This CPU workflow reads the included sales history and writes three CSVs and a chart to `results/`. It requires neither server.
 
 ## How well did the forecast work?
 
@@ -91,13 +109,13 @@ From the repository root with the virtual environment active, run
 
 ```bash
 python -m pip install -r requirements-research.txt
-python -m pytest -q -rx tests
+python -m pytest -q tests
 python -m streamlit run app.py
 ```
 
-Streamlit loads the saved policy and local CSVs directly. It uses its own controls and normalization. The React app uses FastAPI. To build React for production, run `npm run build` inside `frontend/`.
+Streamlit loads the saved policy and local CSVs directly. It shares observation scaling with training and FastAPI. The React app uses FastAPI. To build React for production, run `npm run build` inside `frontend/`.
 
-The tests check loader data, API price adjustments, model actions and a scenario chart. Pytest reports the known 0.9× behavior as an expected failure while it persists. Run `python -m tests.test_actual_diversity` to see action counts, `python -m tests.test_model_actions` for five examples or `python -m tests.scenario_pricing_test` to refresh the scenario chart.
+Tests check loader data, raw model parity, stock constraints, action diversity and a scenario chart. Run `python -m tests.test_actual_diversity` to see action counts, `python -m tests.test_model_actions` for five examples or `python -m tests.scenario_pricing_test` to refresh the scenario chart.
 
 ### Repository layout
 
@@ -118,7 +136,20 @@ notebooks/       Exploratory analysis
 app.py           Legacy Streamlit demo
 ```
 
-The research prototypes use separate evaluation setups. The original ensemble selects weights using evaluation errors, and the saved RL runs end on different days. Their outputs are exploratory. The benchmark above fits its own model and compares policies on identical dates.
+### Rebuild the saved policies and reports
+
+From the repository root, in the research environment, run the following commands. They overwrite the saved models and reports.
+
+```bash
+python -m src.evaluation.generate_reports
+python -m src.rl.train_agent
+python -m src.evaluation.backtest_results
+python -m src.evaluation.shap_analysis
+python -m tests.scenario_pricing_test
+python -m pytest -q -s tests/test_actual_diversity.py
+```
+
+The report entry point runs the Ridge benchmark. The legacy ensemble uses evaluation errors to select weights and combines undated LSTM rows with Prophet dates by position. The RL comparison uses Ridge predictions paired with observed sales by date.
 
 ## Data and attribution
 
@@ -127,15 +158,12 @@ The sales series comes from [Rossmann Store Sales on Kaggle](https://www.kaggle.
 Optional external analyses use separately obtained Superstore and [Instacart](https://www.kaggle.com/competitions/instacart-market-basket-analysis/data) data. Each source retains its own terms. This repository grants no additional rights to third-party data.
 
 
-To rebuild the research pipeline, run the following after preprocessing. These commands replace saved artifacts. The benchmark above uses the committed export.
+To rebuild the optional Prophet and LSTM experiments, run the following after preprocessing. These commands replace saved artifacts. The benchmark above uses the committed export.
 
 ```bash
 python -m src.forecasting.prophet_forecaster
 python -m src.forecasting.lstm_forecaster
 python -m src.forecasting.ensemble_forecaster
-python -m src.rl.train_agent
-python -m src.evaluation.backtest_results
-python -m src.evaluation.shap_analysis
 ```
 
 The optional `python -m src.evaluation.external_validation` uses `data/external/stores_sales_forecasting.csv` and `data/external/orders.csv`. It generates synthetic inputs for missing files and overwrites validation summaries. Treat those runs as demonstrations.

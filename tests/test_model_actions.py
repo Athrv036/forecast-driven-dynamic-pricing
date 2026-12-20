@@ -8,26 +8,17 @@ trigger different action indices.
 
 from src.paths import ROOT
 import numpy as np
-import pytest
-from stable_baselines3 import DQN
-from src.rl.retail_env import RetailPricingEnv
 
-ACTION_MULTIPLIERS = np.array([0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6])
-MAX_INVENTORY = 100_000
-ENV = RetailPricingEnv()
-MAX_FORECAST = ENV.max_forecast_value
-EPISODE_LENGTH = 60
+from stable_baselines3 import DQN
+from src.rl.retail_env import HORIZON, MULTIPLIERS, observation, UNITS_PER_POINT
+
+ACTION_MULTIPLIERS = MULTIPLIERS
+EPISODE_LENGTH = HORIZON
 
 
 def make_obs(base_price, forecast, inventory, day_idx, remaining_steps):
-    remaining_steps_normalized = min(remaining_steps / EPISODE_LENGTH, 1.0)
-    return np.array([[
-        base_price / 200.0,
-        forecast / MAX_FORECAST,
-        inventory / MAX_INVENTORY,
-        day_idx / 6.0,
-        remaining_steps_normalized,
-    ]], dtype=np.float32)
+    return observation(base_price, forecast / UNITS_PER_POINT, inventory,
+                       day_idx, remaining_steps)[None, :]
 
 
 def main():
@@ -90,9 +81,7 @@ def main():
 def test_saved_policy_responds_to_different_states():
     actions = main()
     assert actions <= set(range(len(ACTION_MULTIPLIERS)))
-    if actions == {1}:
-        pytest.xfail("Saved DQN selects 0.9x for all five inputs before API adjustments")
-    assert len(actions) > 1, "All five scenarios received the same price"
+    assert len(actions) >= 3, "Expected at least three distinct prices"
 
 
 if __name__ == "__main__":

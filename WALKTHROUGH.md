@@ -34,6 +34,28 @@ The rule chooses 1.1×. A higher price would leave too much stock unsold accordi
 
 **Why compare with simple rules?** Repeating yesterday is free. The 14.0% reduction in MAE tells us how much accuracy the model added on this sample. It says nothing about profit.
 
-**Where does reinforcement learning fit?** The benchmark replenishes stock every day. The separate DQN prototype carries inventory forward, so selling now affects future options. DQN estimates the long-term reward of each price. PPO learns a policy for choosing actions. A fair comparison would give each agent and each fixed price the same sales path, inventory and time horizon.
+**Where does reinforcement learning fit?** The benchmark replenishes stock every day. The separate DQN prototype carries inventory forward, so selling now affects future options. DQN estimates the long-term reward of each price. PPO learns a policy for choosing actions. The replay gives each agent and fixed price the same sales path, initial inventory, shipments and time horizon.
 
 **What would make this stronger?** Repeat the forecast evaluation across stores and seasons. Then estimate price sensitivity from product-level experiments and evaluate profit after costs. SHAP can help explain a model decision, but it cannot establish how customers react.
+
+## 5. Follow a DQN decision
+
+Use a base price of 100 on Wednesday with 30 days left. The three dashboard examples give the following deterministic predictions.
+
+| Forecast index | Inventory | DQN multiplier | Price |
+| ---: | ---: | ---: | ---: |
+| 20 | 80,000 | 0.9× | 90 |
+| 75 | 50,000 | 1.1× | 110 |
+| 90 | 20,000 | 1.3× | 130 |
+
+One forecast point represents 50 simulated units. The [observation function](src/rl/retail_env.py) divides price, forecast, stock, weekday and days left by 200, 150, 100,000, 6 and 60 respectively and clips each input to [0, 1]. The middle row becomes [0.5, 0.5, 0.5, 0.333, 0.5]. DQN scores nine prices and picks the highest score. The API applies that choice directly.
+
+During training a quarter of days receive a simulated promotion on average. This increases the forecast by 25% up to the cap. Realized reference demand varies by ±10%. During replay the forecast comes from Ridge and actual sales provide the reference demand proxy. Both policies with forecasts see only predictions before choosing a price.
+
+The simulator uses a linear demand response. Sensitivity equals 3.8 minus 4.9 times the normalized forecast, with another 0.18 reduction at weekends and a floor of 0.55. These are illustrative assumptions. The simulator limits sales to inventory and subtracts product cost (35% of reference price per unit sold), holding cost (0.05% per leftover unit) and a service penalty (12% per unmet unit). Dividing profit by reference price times 3,000 keeps rewards on a manageable scale. A discount factor of 0.1 favors near-term returns.
+
+## 6. Diagnose a constant policy
+
+Before retraining, the DQN chose 0.9× for all 500 seeded inputs. Scoring all nine actions in each state showed 0.9× was strictly optimal in just seven. The old reward favored 0.8× in 487 cases. The training forecasts were heavily smoothed and the old API divided demand by 100, sometimes exceeding the network's training range. Extra pricing rules then changed the displayed action.
+
+The new training distribution covers a wider range of forecasts. Run `python -m pytest -q -s tests/test_actual_diversity.py` to inspect the seeded counts. Diversity detects a stuck policy. The matched profit comparison evaluates whether those choices help under the assumed economics.

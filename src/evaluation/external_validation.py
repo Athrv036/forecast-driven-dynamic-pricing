@@ -354,14 +354,14 @@ def main():
     if os.path.exists(rossmann_path):
         rdf = pd.read_csv(rossmann_path)
         summary_rows.append({
-            "Dataset":       "Rossmann (Training)",
+            "Dataset":       "Rossmann (legacy forecasts)",
             "Source":        rossmann_path,
             "Total_Records": len(rdf),
             "Date_From":     rdf["date"].min() if "date" in rdf.columns else "N/A",
             "Date_To":       rdf["date"].max() if "date" in rdf.columns else "N/A",
             "MAE":           "N/A",
             "RMSE":          "N/A",
-            "Notes":         "Primary training dataset (Store 1, ensemble forecast)",
+            "Notes":         "Legacy Store 1 ensemble series",
         })
 
     # ── SUMMARY TABLE ──────────────────────────────────────────────

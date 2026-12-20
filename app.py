@@ -4,6 +4,7 @@ Streamlit application for the RL pricing agent.
 """
 
 from src.paths import ROOT
+from src.rl.retail_env import HORIZON, MAX_FORECAST, MULTIPLIERS, observation, outcome
 import os
 import numpy as np
 import pandas as pd
@@ -21,15 +22,14 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-st.info("Research simulation · Revenue depends on assumed demand and inventory. Historical policies ran for different numbers of days.")
+st.info("Research simulation · Revenue depends on assumed demand and inventory. Policies share the same 60 trading days.")
 
 # ── Constants ──────────────────────────────────────────────────────
-ACTION_MULTIPLIERS = np.array([0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6])
-MAX_INVENTORY      = 100_000
-MAX_FORECAST       = 5_200.0   # ~max from ensemble_forecast.csv prophet column
+ACTION_MULTIPLIERS = np.array(MULTIPLIERS)
+MAX_INVENTORY = 100_000
 DAYS               = ["Monday", "Tuesday", "Wednesday", "Thursday",
                        "Friday", "Saturday", "Sunday"]
-EPISODE_LENGTH     = max(len(pd.read_csv(ROOT / "data/processed/ensemble_forecast.csv")), 1) if os.path.exists(ROOT / "data/processed/ensemble_forecast.csv") else 145
+EPISODE_LENGTH = HORIZON
 
 # ── Custom CSS ─────────────────────────────────────────────────────
 st.markdown("""
@@ -103,17 +103,6 @@ def load_model(path=ROOT / "models/dqn_agent.zip"):
 
 
 # ── Helper: normalise inputs ───────────────────────────────────────
-def normalise(base_price, forecast, inventory, day_idx, remaining_steps):
-    norm_price     = float(base_price) / 200.0
-    norm_forecast  = float(forecast)   / MAX_FORECAST
-    norm_inventory = float(inventory)  / MAX_INVENTORY
-    norm_day       = float(day_idx)    / 6.0
-    norm_remaining = min(float(remaining_steps) / EPISODE_LENGTH, 1.0)
-    return np.array([[norm_price, norm_forecast, norm_inventory, norm_day, norm_remaining]],
-                    dtype=np.float32)
-
-
-# ── Helper: strategy label ─────────────────────────────────────────
 def strategy_label(multiplier):
     if multiplier >= 1.4:
         return "🔴 Premium Surge Pricing",   "badge-high"
@@ -153,16 +142,9 @@ def price_bar_chart(base_price, recommended_price):
 
 
 # ── Helper: multiplier sweep chart ────────────────────────────────
-def multiplier_sweep_chart(base_price, forecast_demand, chosen_mult):
-    """Show estimated revenue across all 9 multiplier options."""
-    elasticity = 0.3
-    revenues = []
-    for m in ACTION_MULTIPLIERS:
-        price    = base_price * m
-        demand   = forecast_demand * (1 - elasticity * (m - 1.0))
-        units    = max(0, demand)
-        revenues.append(price * units)
-
+def multiplier_sweep_chart(base_price, forecast_demand, chosen_mult, inventory, day):
+    revenues = [outcome(base_price, forecast_demand, inventory, day, a)["revenue"]
+                for a in range(len(MULTIPLIERS))]
     fig, ax = plt.subplots(figsize=(7, 3.5))
     fig.patch.set_facecolor("#1a202c")
     ax.set_facecolor("#1a202c")
@@ -223,7 +205,7 @@ def main():
     <div class="main-header">
         <h1>💰 AI-Powered Dynamic Pricing System</h1>
         <p>Forecast-Driven Dynamic Pricing using Demand Prediction and Deep Reinforcement Learning<br>
-        Enter store conditions in the sidebar to receive an optimal price recommendation from the trained DQN agent.</p>
+        Enter store conditions in the sidebar to receive a price recommendation from the trained DQN agent.</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -241,7 +223,7 @@ def main():
         st.divider()
 
         base_price = st.number_input(
-            "Base Price ($)", min_value=10, max_value=500,
+            "Base Price ($)", min_value=10, max_value=200,
             value=100, step=5,
             help="The reference price before any multiplier is applied."
         )
@@ -251,9 +233,9 @@ def main():
             help="How many units are currently in stock."
         )
         forecast_demand = st.number_input(
-            "Forecast Demand (units/day)", min_value=0, max_value=10_000,
-            value=500, step=10,
-            help="Expected customer demand predicted by the Stage 1 ensemble model."
+            "Forecast index", min_value=0, max_value=MAX_FORECAST,
+            value=50, step=5,
+            help="One point represents 50 simulated units of daily demand."
         )
         day_name = st.selectbox(
             "Day of Week", options=DAYS, index=0,
@@ -270,7 +252,7 @@ def main():
         st.json({
             "Base Price":       f"${base_price}",
             "Inventory":        f"{inventory:,} units",
-            "Forecast Demand":  f"{forecast_demand} units/day",
+            "Forecast Demand":  f"{forecast_demand} index points",
             "Day":              day_name,
             "Remaining Steps":  remaining_steps,
         }, expanded=True)
@@ -278,108 +260,16 @@ def main():
     day_idx = DAYS.index(day_name)
 
     # ── Predict ────────────────────────────────────────────────────
-    obs = normalise(base_price, forecast_demand, inventory, day_idx, remaining_steps)
-    action, _ = model.predict(obs, deterministic=True)
-    action     = int(action)
-    rl_multiplier = float(ACTION_MULTIPLIERS[action])
-    base_multiplier = rl_multiplier
-
-    normalized_inventory = float(obs[0][2])
-    normalized_forecast = float(obs[0][1])
-
-    if normalized_inventory > 0.8:
-        base_multiplier -= 0.1
-    elif normalized_inventory < 0.2:
-        base_multiplier += 0.1
-
-    if normalized_forecast > 0.7:
-        base_multiplier += 0.1
-    elif normalized_forecast < 0.3:
-        base_multiplier -= 0.1
-
-    final_multiplier = max(0.8, min(base_multiplier, 1.6))
-    rec_price  = base_price * final_multiplier
-
+    obs = observation(base_price, forecast_demand, inventory, day_idx, remaining_steps)
+    action = int(model.predict(obs, deterministic=True)[0].item())
+    result = outcome(base_price, forecast_demand, inventory, day_idx, action)
+    final_multiplier = result["multiplier"]
+    rec_price = result["actual_price"]
+    est_revenue = result["revenue"]
+    est_units = result["units_sold"]
     inv_ratio = inventory / MAX_INVENTORY
     dem_ratio = forecast_demand / MAX_FORECAST
-    est_units    = max(0, forecast_demand * (1 - 0.3 * (final_multiplier - 1.0)))
-    est_revenue  = est_units * rec_price
     label, badge = strategy_label(final_multiplier)
-
-    # ── DEBUG PANEL ────────────────────────────────────────────────
-    # Placed inside an expander so it doesn't clutter the main UI,
-    # but is immediately visible when opened for verification.
-    with st.expander("🔍 Debug Panel — Model Internals", expanded=False):
-        # Step 1: Normalized inputs
-        st.subheader("🔍 Debug — Normalized Inputs")
-        norm_price     = float(base_price)      / 200.0
-        norm_forecast  = float(forecast_demand) / MAX_FORECAST
-        norm_inventory = float(inventory)       / MAX_INVENTORY
-        norm_day       = float(day_idx)         / 6.0
-        norm_remaining = float(remaining_steps) / EPISODE_LENGTH
-
-        dc1, dc2, dc3, dc4, dc5 = st.columns(5)
-        dc1.metric("norm_base_price",     f"{norm_price:.4f}")
-        dc2.metric("norm_forecast",       f"{norm_forecast:.4f}")
-        dc3.metric("norm_inventory",      f"{norm_inventory:.4f}")
-        dc4.metric("norm_day_of_week",    f"{norm_day:.4f}")
-        dc5.metric("norm_remaining_steps", f"{norm_remaining:.4f}")
-
-        st.write("Normalized Base Price :",  norm_price)
-        st.write("Normalized Forecast :",    norm_forecast)
-        st.write("Normalized Inventory :",   norm_inventory)
-        st.write("Normalized Day :",         norm_day)
-        st.write("Normalized Remaining :",   norm_remaining)
-
-        # Step 2: Observation array
-        st.divider()
-        st.subheader("📐 Debug — Observation Array")
-        st.write("Observation Shape :", obs.shape)
-        st.write("Observation Values :", obs)
-
-        if obs.shape != (1, 5):
-            st.error(f"❌ Shape mismatch! Expected (1, 5), got {obs.shape}")
-        else:
-            st.success("✅ Shape is correct: (1, 5)")
-
-        # Step 3: Raw model output
-        st.divider()
-        st.subheader("🎯 Debug — Model Output")
-        st.write("Raw Action Index :",   action)
-        st.write("RL Multiplier :", rl_multiplier)
-        st.write("Final Adjusted Multiplier :", final_multiplier)
-        st.write("Recommended Price :",  f"${rec_price:.2f}")
-
-        # Step 4: Full multiplier mapping table
-        st.divider()
-        st.subheader("🗺️ Full Action → Multiplier Mapping")
-        mapping_df = pd.DataFrame({
-            "Action Index": list(range(len(ACTION_MULTIPLIERS))),
-            "Multiplier":   ACTION_MULTIPLIERS,
-            "Price ($)":    [f"${base_price * m:.2f}" for m in ACTION_MULTIPLIERS],
-            "Selected":     ["✅ CHOSEN" if i == action else "" for i in range(len(ACTION_MULTIPLIERS))],
-        })
-        st.dataframe(mapping_df, use_container_width=True, hide_index=True)
-
-        st.caption("💡 Change Inventory / Forecast / Day in the sidebar — "
-                   "the Action Index and Normalized values above must change. "
-                   "If Action Index stays the same for all inputs, the model "
-                   "has a convergence issue.")
-
-    # ── INLINE DEBUG PRINTS ────────────────────────────────────────
-    st.subheader("DEBUG — Raw Inputs")
-    st.write("Base Price:",   base_price)
-    st.write("Forecast:",     forecast_demand)
-    st.write("Inventory:",    inventory)
-    st.write("Day Index:",    day_idx)
-    st.write("Remaining Steps:", remaining_steps)
-
-    st.subheader("DEBUG — Normalized Inputs")
-    st.write("Normalized Price:",     float(base_price)      / 200.0)
-    st.write("Normalized Forecast:",  float(forecast_demand) / MAX_FORECAST)
-    st.write("Normalized Inventory:", float(inventory)       / MAX_INVENTORY)
-    st.write("Normalized Day:",       float(day_idx)         / 6.0)
-    st.write("Normalized Remaining:", float(remaining_steps) / EPISODE_LENGTH)
 
     # ── Output Metrics ─────────────────────────────────────────────
     st.markdown("### 🎯 Pricing Recommendation")
@@ -419,33 +309,8 @@ def main():
 
     st.markdown("<br>", unsafe_allow_html=True)
 
-    # ── Strategy explanation ───────────────────────────────────────
-    if final_multiplier >= 1.4:
-        explain = (f"📈 <b>Surge Pricing Active:</b> Forecast demand is "
-                   f"<b>{forecast_demand} units/day</b> and inventory is "
-                   f"<b>{inventory:,} units</b>. The DQN agent recommends a "
-                   f"<b>{final_multiplier:.1f}x premium</b> to maximise revenue while "
-                   f"stock lasts. This mirrors real-world surge pricing used by "
-                   f"airlines and ride-sharing platforms. Final price adjusted based on demand and inventory conditions.")
-    elif final_multiplier >= 1.1:
-        explain = (f"📊 <b>Moderate Upsell:</b> Demand signals are positive on "
-                   f"<b>{day_name}</b>. The agent applies a <b>{final_multiplier:.1f}x "
-                   f"uplift</b> — enough to capture extra margin without "
-                   f"suppressing demand significantly. Final price adjusted based on demand and inventory conditions.")
-    elif final_multiplier == 1.0:
-        explain = (f"⚖️ <b>Hold Strategy:</b> Current inventory and demand "
-                   f"levels are balanced. The agent recommends maintaining the "
-                   f"<b>base price of ${base_price}</b> to sustain steady sales. "
-                   f"Final price adjusted based on demand and inventory conditions.")
-    else:
-        explain = (f"🏷️ <b>Clearance Mode:</b> With <b>{inventory:,} units</b> "
-                   f"remaining and relatively low demand, the agent applies a "
-                   f"<b>{final_multiplier:.1f}x discount</b> to accelerate sell-through "
-                   f"and prevent dead stock. Final price adjusted based on demand and inventory conditions.")
-
-    st.markdown(f'<div class="explain-box">{explain}</div>',
-                unsafe_allow_html=True)
-    st.markdown("<br>", unsafe_allow_html=True)
+    st.caption("The highlighted price comes directly from the DQN. The chart estimates "
+               "one day of revenue, while the agent learns from profit after costs.")
 
     # ── Charts ─────────────────────────────────────────────────────
     st.markdown("### 📈 Visualisations")
@@ -457,7 +322,7 @@ def main():
 
     with col_r:
         st.markdown("**Revenue Estimate Across Multipliers**")
-        st.pyplot(multiplier_sweep_chart(base_price, forecast_demand, final_multiplier),
+        st.pyplot(multiplier_sweep_chart(base_price, forecast_demand, final_multiplier, inventory, day_idx),
                   use_container_width=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
@@ -474,24 +339,8 @@ def main():
             st.pyplot(shap_bar_chart(shap_df), use_container_width=True)
 
         with col_s2:
-            st.markdown("""
-            **What drives the pricing decision?**
-
-            SHAP (SHapley Additive exPlanations) reveals how each input feature
-            contributed to the agent's Q-value and therefore its pricing choice.
-
-            | Feature | Importance |
-            |---------|-----------|
-            | 🏭 Inventory Level | Highest |
-            | 📅 Day of Week | High |
-            | 📊 Predicted Demand | Moderate |
-            | 💵 Base Price | Minimal |
-
-            > **Key finding:** The agent primarily manages inventory depletion
-            > and seasonal patterns. The demand forecast provides additional
-            > signal that tips the balance — explaining the **+7.14% revenue lift**
-            > over the no-forecast ablation model.
-            """)
+            st.write("Mean absolute SHAP values measure how much each input contributes "
+                     "to action scores across sampled states.")
     else:
         st.info("Run `python -m src.evaluation.shap_analysis` to generate feature importance data.")
 
@@ -520,7 +369,7 @@ def main():
     <div class="footer">
         <b>Forecast-Driven Dynamic Pricing using Demand Prediction and Deep RL</b><br>
         <span>Model:</span> DQN (Deep Q-Network) &nbsp;|&nbsp;
-        <span>Forecasting:</span> Prophet + LSTM Ensemble &nbsp;|&nbsp;
+        <span>Forecasting:</span> Ridge replay &nbsp;|&nbsp;
         <span>Explainability:</span> SHAP KernelExplainer &nbsp;|&nbsp;
         <span>Environment:</span> Custom Gymnasium RetailPricingEnv
     </div>

@@ -29,8 +29,8 @@ export const ControlPanel = ({ request, setRequest, onRunModel, isLoading }: Con
         <div className="grid grid-cols-2 gap-2 mb-4">
           <button onClick={() => handlePreset({ forecast: 90, inventory: 20000 })} className="text-xs bg-foreground/5 hover:bg-primary/20 border border-foreground/10 hover:border-primary/50 transition-colors py-2 rounded-md">High Demand</button>
           <button onClick={() => handlePreset({ forecast: 20, inventory: 80000 })} className="text-xs bg-foreground/5 hover:bg-accent/20 border border-foreground/10 hover:border-accent/50 transition-colors py-2 rounded-md">Overstock</button>
-          <button onClick={() => handlePreset({ forecast: 50, inventory: 50000 })} className="text-xs bg-foreground/5 hover:bg-success/20 border border-foreground/10 hover:border-success/50 transition-colors py-2 rounded-md">Balanced</button>
-          <button onClick={() => handlePreset({ remaining_steps: 5, inventory: 60000 })} className="text-xs bg-foreground/5 hover:bg-danger/20 border border-foreground/10 hover:border-danger/50 transition-colors py-2 rounded-md">End of Season</button>
+          <button onClick={() => handlePreset({ forecast: 75, inventory: 50000 })} className="text-xs bg-foreground/5 hover:bg-success/20 border border-foreground/10 hover:border-success/50 transition-colors py-2 rounded-md">Balanced</button>
+          <button onClick={() => handlePreset({ remaining_steps: 5, inventory: 60000, forecast: 15 })} className="text-xs bg-foreground/5 hover:bg-danger/20 border border-foreground/10 hover:border-danger/50 transition-colors py-2 rounded-md">End of Season</button>
         </div>
 
         {/* Inputs */}
@@ -53,8 +53,8 @@ export const ControlPanel = ({ request, setRequest, onRunModel, isLoading }: Con
 
           <div>
             <label className="flex justify-between text-sm text-foreground/70 mb-1">
-              <span className="flex items-center gap-2"><TrendingUp size={14}/> Forecast Demand</span>
-              <span className="font-mono text-primary">{request.forecast} units</span>
+              <span className="flex items-center gap-2"><TrendingUp size={14}/> Forecast index</span>
+              <span className="font-mono text-primary">{request.forecast} / 150</span>
             </label>
             <input type="range" min="0" max="150" step="5" value={request.forecast} onChange={e => setRequest({...request, forecast: Number(e.target.value)})} className="w-full accent-primary" />
           </div>

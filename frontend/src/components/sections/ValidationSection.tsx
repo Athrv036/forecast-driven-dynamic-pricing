@@ -16,11 +16,11 @@ export const ValidationSection = () => {
     <div className="glass-card p-6">
       <div className="flex items-center gap-2 mb-6">
         <Database className="text-primary" size={24} />
-        <h3 className="text-xl font-bold">External Validation</h3>
+        <h3 className="text-xl font-bold">External data context</h3>
       </div>
       
       <p className="text-sm text-foreground/70 mb-6">
-        The predictive models and policies were validated against unseen external datasets to ensure robust generalization.
+        Separate retail forecasting and order timing summaries. Pricing policies are evaluated on the Store 1 replay above.
       </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -40,7 +40,7 @@ export const ValidationSection = () => {
               <span className="font-mono">{data.retail_metrics?.RMSE?.toFixed(2) || 'N/A'}</span>
             </div>
             <div className="mt-3 text-xs text-success bg-success/10 px-2 py-1 rounded inline-block">
-              Strong temporal generalization
+              Rolling mean forecast
             </div>
           </div>
         </div>
@@ -53,10 +53,10 @@ export const ValidationSection = () => {
           </div>
           <div className="space-y-2">
             <p className="text-sm text-foreground/80 leading-relaxed">
-              Validated non-linear purchasing patterns. Peak demand correctly identified on weekends (Saturdays).
+              {data.instacart_metrics?.Notes || 'Order timing unavailable'}
             </p>
             <div className="mt-3 text-xs text-accent bg-accent/10 px-2 py-1 rounded inline-block">
-              Cross-domain pattern matching
+              Order timing
             </div>
           </div>
         </div>

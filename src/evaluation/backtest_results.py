@@ -1,43 +1,5 @@
-"""
-backtest_results.py — Historical Backtesting for the Dynamic Pricing Pipeline
-==============================================================================
-
-Why backtesting is needed:
----------------------------
-Training an RL agent and measuring training reward is not sufficient to claim
-business value. Backtesting replays the agent's decisions on a fixed,
-previously unseen evaluation period (the test window) and measures real
-business KPIs: total revenue, average revenue per day, and stockout frequency.
-This is the standard approach in quantitative finance and operations research
-for evaluating decision-making systems before live deployment.
-
-How static pricing serves as a baseline:
-------------------------------------------
-A static pricing strategy charges the same fixed price every day regardless of
-demand signals. This is what most brick-and-mortar retailers actually do in
-practice. By comparing RL-based dynamic pricing against static pricing, we
-directly quantify the economic value added by our two-stage forecasting +
-reinforcement learning pipeline.
-
-Why revenue is the main metric:
----------------------------------
-Revenue (units_sold * actual_price) is the primary business objective.
-Other metrics like RMSE or reward signal are proxies — they exist to guide
-training but do not tell a store manager anything directly actionable.
-Framing results in dollar revenue makes the project's impact tangible and
-defensible in a viva or industry presentation.
-
-How this supports the research claim:
----------------------------------------
-If RL dynamic pricing consistently outperforms static pricing across the
-evaluation window, it empirically validates the core thesis:
-  "Combining demand forecasting (Stage 1) with deep RL (Stage 2) produces
-   superior pricing strategies compared to conventional static approaches."
-"""
-
+"""Replay the last 60 observations with identical supply and demand for every policy."""
 from src.paths import ROOT
-import os
-import random
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -48,103 +10,17 @@ import seaborn as sns
 from stable_baselines3 import DQN, PPO
 from src.rl.retail_env import RetailPricingEnv
 
-# ── Reproducibility ────────────────────────────────────────────────
-SEED = 42
-random.seed(SEED)
-np.random.seed(SEED)
 
-INITIAL_INVENTORY = 500_000
-BASE_PRICE        = 100
+def replay(model=None, fixed_action=None, include_forecast=True):
+    env = RetailPricingEnv(include_forecast=include_forecast)
+    obs, _ = env.reset(seed=42)
+    steps = []
+    for _ in range(env.episode_length):
+        action = fixed_action if model is None else model.predict(obs, deterministic=True)[0].item()
+        obs, _, _, _, info = env.step(action)
+        steps.append(info)
+    return pd.DataFrame(steps)
 
-
-# ══════════════════════════════════════════════════════════════════
-#  STRATEGY RUNNERS
-# ══════════════════════════════════════════════════════════════════
-
-def run_static_pricing(env: RetailPricingEnv, multiplier: float = 1.0) -> dict:
-    """
-    Baseline: always apply the same price multiplier (default = 1.0, i.e., no change).
-    This simulates a retailer who never adjusts prices regardless of demand.
-
-    Returns a dict of per-step metrics.
-    """
-    obs, _ = env.reset(seed=SEED)
-    action = np.argmin(np.abs(env.action_multipliers - multiplier))  # closest action
-
-    revenues, prices, units_sold_list, inventory_list, stockouts = [], [], [], [], 0
-
-    done = False
-    while not done:
-        obs, reward, terminated, truncated, info = env.step(action)
-        revenues.append(info["revenue"])
-        prices.append(info["actual_price"])
-        units_sold_list.append(info["units_sold"])
-        inventory_list.append(info["inventory_remaining"])
-        if info["inventory_remaining"] <= 0:
-            stockouts += 1
-        done = terminated or truncated
-
-    return {
-        "revenues": revenues,
-        "prices": prices,
-        "units_sold": units_sold_list,
-        "inventory": inventory_list,
-        "stockouts": stockouts,
-    }
-
-
-def run_agent(model, env: RetailPricingEnv, label: str) -> dict:
-    """
-    Run a trained SB3 agent deterministically through one full episode.
-    Collects per-step revenue, price chosen, units sold, and inventory level.
-    """
-    obs, _ = env.reset(seed=SEED)
-    revenues, prices, units_sold_list, inventory_list, stockouts = [], [], [], [], 0
-
-    done = False
-    while not done:
-        action, _ = model.predict(obs, deterministic=True)
-        obs, reward, terminated, truncated, info = env.step(int(action))
-        revenues.append(info["revenue"])
-        prices.append(info["actual_price"])
-        units_sold_list.append(info["units_sold"])
-        inventory_list.append(info["inventory_remaining"])
-        if info["inventory_remaining"] <= 0:
-            stockouts += 1
-        done = terminated or truncated
-
-    return {
-        "revenues": revenues,
-        "prices": prices,
-        "units_sold": units_sold_list,
-        "inventory": inventory_list,
-        "stockouts": stockouts,
-    }
-
-
-# ══════════════════════════════════════════════════════════════════
-#  METRICS
-# ══════════════════════════════════════════════════════════════════
-
-def compute_metrics(name: str, result: dict) -> dict:
-    """Summarise a strategy result into a single-row dict of KPIs."""
-    revenues = np.array(result["revenues"])
-    return {
-        "Strategy":            name,
-        "Total_Revenue":       revenues.sum(),
-        "Avg_Revenue_per_Day": revenues.mean(),
-        "Max_Daily_Revenue":   revenues.max(),
-        "Min_Daily_Revenue":   revenues.min(),
-        "Avg_Price":           np.mean(result["prices"]),
-        "Total_Units_Sold":    sum(result["units_sold"]),
-        "Stockout_Days":       result["stockouts"],
-        "Episode_Length":      len(revenues),
-    }
-
-
-# ══════════════════════════════════════════════════════════════════
-#  PLOTS
-# ══════════════════════════════════════════════════════════════════
 
 PALETTE = {
     "Static (1.0x)":       "#7f8c8d",
@@ -189,6 +65,7 @@ def plot_total_revenue_bar(metrics_df: pd.DataFrame, save_path: str):
     bars = ax.barh(df_sorted["Strategy"], df_sorted["Total_Revenue"],
                    color=colors, edgecolor="white", height=0.55)
 
+    ax.set_xlim(0, df_sorted["Total_Revenue"].max() * 1.18)
     for bar, val in zip(bars, df_sorted["Total_Revenue"]):
         ax.text(bar.get_width() + df_sorted["Total_Revenue"].max() * 0.01,
                 bar.get_y() + bar.get_height() / 2,
@@ -260,116 +137,50 @@ def plot_revenue_lift_heatmap(metrics_df: pd.DataFrame, baseline_name: str, save
 # ══════════════════════════════════════════════════════════════════
 
 def main():
-    os.makedirs(ROOT / "data/processed",  exist_ok=True)
-    os.makedirs(ROOT / "reports/figures", exist_ok=True)
-
-    # ── 1. Load environments ──────────────────────────────────────
-    print("Initialising environments ...")
-    env_forecast   = RetailPricingEnv(include_forecast=True,
-                                      initial_inventory=INITIAL_INVENTORY,
-                                      base_price=BASE_PRICE)
-    env_no_forecast = RetailPricingEnv(include_forecast=False,
-                                       initial_inventory=INITIAL_INVENTORY,
-                                       base_price=BASE_PRICE)
-
-    # ── 2. Load trained agents ────────────────────────────────────
-    agents = {}
-
-    dqn_path = ROOT / "models/dqn_agent.zip"
-    if os.path.exists(dqn_path):
-        print(f"Loading DQN from {dqn_path} ...")
-        agents["DQN w/ Forecast"] = (DQN.load(dqn_path, env=env_forecast), env_forecast)
-    else:
-        print(f"WARNING: {dqn_path} not found. Skipping DQN w/ Forecast.")
-
-    ppo_path = ROOT / "models/ppo_agent.zip"
-    if os.path.exists(ppo_path):
-        print(f"Loading PPO from {ppo_path} ...")
-        agents["PPO w/ Forecast"] = (PPO.load(ppo_path, env=env_forecast), env_forecast)
-    else:
-        print(f"WARNING: {ppo_path} not found. Skipping PPO w/ Forecast.")
-
-    # ── 3. Run all strategies ─────────────────────────────────────
-    print("\nRunning backtest ...")
-    raw_results = {}
-
-    # Static baselines (1.0x = no change, 1.2x = 20% above base price)
-    print("  Strategy: Static (1.0x) ...")
-    raw_results["Static (1.0x)"] = run_static_pricing(env_forecast, multiplier=1.0)
-
-    print("  Strategy: Static (1.2x) ...")
-    raw_results["Static (1.2x)"] = run_static_pricing(env_forecast, multiplier=1.2)
-
-    for name, (model, env) in agents.items():
-        print(f"  Strategy: {name} ...")
-        raw_results[name] = run_agent(model, env, name)
-
-    # NOTE: The DQN without forecast ablation model uses a 3-feature observation
-    # space, but the saved dqn_agent.zip was trained on the 4-feature forecast env.
-    # Loading a mismatched model raises a ValueError from SB3's space check.
-    # To include this strategy, re-train with:
-    #   dqn_abl = DQN(..., env=env_no_forecast); dqn_abl.save(ROOT / "models/dqn_ablation.zip")
-    # and load ROOT / "models/dqn_ablation.zip" here.
-    dqn_abl_path = ROOT / "models/dqn_ablation.zip"
-    if os.path.exists(dqn_abl_path):
-        print("  Strategy: DQN w/o Forecast (ablation) ...")
-        dqn_abl = DQN.load(dqn_abl_path, env=env_no_forecast)
-        raw_results["DQN w/o Forecast"] = run_agent(dqn_abl, env_no_forecast,
-                                                     "DQN w/o Forecast")
-    else:
-        print("  Skipping DQN w/o Forecast: no ablation model saved separately.")
-
-    # ── 4. Compute metrics ────────────────────────────────────────
-    print("\nComputing metrics ...")
-    metrics_rows = [compute_metrics(name, res) for name, res in raw_results.items()]
-    metrics_df   = pd.DataFrame(metrics_rows)
-
-    # Revenue lift relative to static 1.0x baseline
-    static_rev = metrics_df.loc[
-        metrics_df["Strategy"] == "Static (1.0x)", "Total_Revenue"
-    ].values[0]
-    metrics_df["Revenue_Lift_%_vs_Static"] = (
-        (metrics_df["Total_Revenue"] - static_rev) / static_rev * 100
-    ).round(2)
-
-    # ── 5. Print results table ────────────────────────────────────
-    print("\n" + "=" * 70)
-    print("  BACKTEST RESULTS SUMMARY")
-    print("=" * 70)
-    display_cols = ["Strategy", "Total_Revenue", "Avg_Revenue_per_Day",
-                    "Stockout_Days", "Revenue_Lift_%_vs_Static"]
-    print(metrics_df[display_cols].to_string(index=False))
-    print("=" * 70)
-
-    # ── 6. Save CSV ───────────────────────────────────────────────
-    csv_path = ROOT / "data/processed/backtest_results.csv"
-    metrics_df.to_csv(csv_path, index=False)
-    print(f"\nSaved metrics -> {csv_path}")
-
-    # ── 7. Generate plots ─────────────────────────────────────────
-    plot_cumulative_revenue(
-        raw_results,
-        ROOT / "reports/figures/backtest_cumulative_revenue.png"
-    )
-    plot_total_revenue_bar(
-        metrics_df,
-        ROOT / "reports/figures/backtest_revenue_bar.png"
-    )
-    plot_price_trajectories(
-        raw_results,
-        ROOT / "reports/figures/backtest_price_trajectory.png"
-    )
-    plot_revenue_lift_heatmap(
-        metrics_df,
-        baseline_name="Static (1.0x)",
-        save_path=ROOT / "reports/figures/backtest_lift_heatmap.png"
-    )
-
-    # ── 8. Final highlight ────────────────────────────────────────
-    best = metrics_df.sort_values("Total_Revenue", ascending=False).iloc[0]
-    print(f"\nBest strategy  : {best['Strategy']}")
-    print(f"Total revenue  : ${best['Total_Revenue']:,.0f}")
-    print(f"Revenue lift   : {best['Revenue_Lift_%_vs_Static']:+.2f}% vs Static (1.0x)")
+    models = ROOT / "models"
+    figures = ROOT / "reports/figures"
+    figures.mkdir(parents=True, exist_ok=True)
+    processed = ROOT / "data/processed"
+    policies = {
+        "Static (1.0x)": replay(fixed_action=2),
+        "Static (1.2x)": replay(fixed_action=4),
+        "DQN w/ Forecast": replay(DQN.load(models / "dqn_agent.zip")),
+        "PPO w/ Forecast": replay(PPO.load(models / "ppo_agent.zip")),
+        "DQN w/o Forecast": replay(DQN.load(models / "dqn_ablation.zip"), include_forecast=False),
+    }
+    rows = []
+    traces = {}
+    for name, df in policies.items():
+        traces[name] = dict(revenues=df.revenue, prices=df.actual_price)
+        rows.append(dict(Strategy=name, Total_Revenue=df.revenue.sum(),
+                         Total_Profit=df.profit.sum(), Total_Reward=df.reward.sum(),
+                         Avg_Revenue_per_Day=df.revenue.mean(), Max_Daily_Revenue=df.revenue.max(),
+                         Min_Daily_Revenue=df.revenue.min(), Avg_Price=df.actual_price.mean(),
+                         Total_Units_Sold=df.units_sold.sum(), Stockout_Days=df.stockout.sum(),
+                         Episode_Length=len(df)))
+    metrics = pd.DataFrame(rows)
+    for metric in ("Revenue", "Profit"):
+        totals = metrics[f"Total_{metric}"]
+        metrics[f"{metric}_Lift_%_vs_Static"] = 100 * (totals / totals.iloc[0] - 1)
+    metrics.round(4).to_csv(processed / "backtest_results.csv", index=False)
+    print(metrics.round(2).to_string(index=False))
+    comparison = metrics.iloc[2:][["Strategy", "Total_Reward"]].rename(columns={"Strategy": "Model"})
+    comparison.to_csv(processed / "rl_comparison_results.csv", index=False)
+    counts = pd.DataFrame({name: df.multiplier.value_counts() for name, df in policies.items()})
+    counts.fillna(0).astype(int).sort_index().to_csv(ROOT / "reports/policy_summary.csv",
+                                                    index_label="Multiplier")
+    plot_cumulative_revenue(traces, figures / "backtest_cumulative_revenue.png")
+    plot_total_revenue_bar(metrics, figures / "backtest_revenue_bar.png")
+    plot_price_trajectories(traces, figures / "backtest_price_trajectory.png")
+    plot_revenue_lift_heatmap(metrics, "Static (1.0x)", figures / "backtest_lift_heatmap.png")
+    fig, ax = plt.subplots(figsize=(10, 5), layout="constrained")
+    for name, df in policies.items():
+        ax.plot(df.reward.cumsum(), label=name, color=PALETTE[name])
+    ax.legend()
+    ax.set(xlabel="Trading day (zero based)", ylabel="Cumulative scaled profit",
+           title="Policy rewards on the same demand path")
+    fig.savefig(figures / "reward_comparison.png", dpi=150)
+    plt.close(fig)
 
 
 if __name__ == "__main__":

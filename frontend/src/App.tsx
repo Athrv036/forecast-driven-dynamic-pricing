@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { HeroBanner } from './components/sections/HeroBanner';
 import { ControlPanel } from './components/sections/ControlPanel';
 import { LiveRecommendations } from './components/sections/LiveRecommendations';
@@ -16,7 +16,7 @@ function App() {
   const [request, setRequest] = useState<PricingRequest>({
     base_price: 100,
     inventory: 50000,
-    forecast: 50,
+    forecast: 75,
     day_of_week: 2,
     remaining_steps: 30
   });
@@ -24,20 +24,20 @@ function App() {
   const [response, setResponse] = useState<PricingResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  const [error, setError] = useState(false);
+  const latest = useRef(request);
+  latest.current = request;
+
   const handleRunModel = async () => {
+    setError(false);
     setIsLoading(true);
     try {
       const res = await predictPrice(request);
-      setResponse(res);
+      if (latest.current === request) setResponse(res);
     } catch (error) {
       console.error("Failed to run model:", error);
-      // Fallback for visual demo if backend is not reachable
-      setResponse({
-        raw_multiplier: 1.1,
-        adjusted_multiplier: 1.2,
-        recommended_price: request.base_price * 1.2,
-        strategy_label: "Fallback / Demo Mode"
-      });
+      setResponse(null);
+      setError(true);
     } finally {
       setIsLoading(false);
     }
@@ -52,7 +52,7 @@ function App() {
         <div className="lg:col-span-4">
           <ControlPanel 
             request={request} 
-            setRequest={setRequest} 
+            setRequest={next => { setResponse(null); setRequest(next); }}
             onRunModel={handleRunModel} 
             isLoading={isLoading} 
           />
@@ -60,6 +60,7 @@ function App() {
         
         {/* Right Column - Results */}
         <div className="lg:col-span-8 space-y-6">
+          {error && <p role="alert">Prediction unavailable. Check the API and try again.</p>}
           <LiveRecommendations response={response} />
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
